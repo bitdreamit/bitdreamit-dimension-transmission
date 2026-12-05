@@ -40,6 +40,30 @@ It appears in the **Transmission Mode** dropdown of:
 
 ---
 
+## Bench kit — kit v3, one folder, one documentation file
+
+**[kit/siemens-dimension-hl7-kit-v3/ALL-IN-ONE.md](kit/siemens-dimension-hl7-kit-v3/ALL-IN-ONE.md)**
+is the complete single-file documentation for the ready-made bench kit
+(`siemens-dimension-hl7-kit-v3`, Maglumi-pattern channel `DimensionEXL-wl-tcp-menual-v2` on
+TCP 6661): install, configuration, PN D00396 wire dialect, the one-socket bidirectional model
+(and why the destination TCP Sender shows MLLP), the `lis_cache` seed loader v5.1 (valid-UUID
+pre-flight), the demo runner v1.1, the 12-scenario analyzer simulator v1.2, testing and a full
+troubleshooting index.
+
+The kit folder ships: the channel XML + its 9 scripts as review copies, the plugin package zip,
+`load_seed.py`/`.bat`, MariaDB + PostgreSQL seeds, the PN D00396 codec, demo runner, simulator
+(+ `--mock` self-test), mock channel, examples, and the builder/validator/check scripts.
+
+```bash
+python load_seed.py                                       # seed lis_cache (v5.1, UUID pre-flight)
+python dimension_exl_demo_runner.py selftest              # offline checksum + conversion goldens
+python dimension_exl_demo_runner.py query --barcode 26121910 --expect-order
+python dimension_exl_simulator.py --scenario all          # 12 scenarios vs the REAL channel
+python dimension_exl_simulator.py --mock                  # no Mirth needed
+```
+
+---
+
 ## 1. Why not ASTM E1381?
 
 The Dimension native protocol is **not** ASTM E1381/1394. The frames look

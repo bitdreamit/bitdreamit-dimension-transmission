@@ -1,0 +1,2778 @@
+<channel version="4.5.2">
+  <id>d1a00002-0000-4000-8000-00000000d002</id>
+  <nextMetaDataId>3</nextMetaDataId>
+  <name>DimensionEXL-wl-tcp-menual-v2</name>
+  <description>Siemens Dimension EXL with LM fully-auto chemistry analyzer - native PN D00396 host interface over the bitdreamit-dimension v2.2.0 transmission mode on TCP 6661 (direct TCP, or RS232 through a USR serial-to-TCP converter). LIS = server / instrument = client; the PLUGIN owns the wire: DLC ACK/NAK (Add-Mod-256 checksum, max 4 retransmissions, symmetric), auto Result Acceptance M-A, auto Poll Response (D from the DimensionOrderRegistry / N), auto ENQ-ACK, and the HL7 conversion (R-&gt;ORU^R01, C-&gt;ORU^R01 CALIBRATION, I-&gt;QRY^A19, M-&gt;ACK^D01) - this channel sees standard HL7 v2.5.1 ER7 (HL7V2 data types). v2 = MAGLUMI PATTERN rebuild (requirement: Siemens Dimension like Maglumi pattern, but transmission mode Dimension): the channel body is the MaglumiX8-wl-tcp-menual-v5 skeleton verbatim - STEP 1 CFG + MACHINE_CONFIG + HL7 parse + mode detection, STEP 2 serve cascade + order download, STEP 3 mapping engine + Laravel payload, &apos;lis_cache DB Writer&apos; (queue ON, idempotent run_id), &apos;TCP Sender (optional mirror)&apos; (filter OFF) - with ONLY the wire dialect swapped: source transmission mode MLLP -&gt; DimensionTransmissionModeProperties (pluginPointName &apos;Siemens Dimension&apos;, messageOutputFormat HL7_V2, source inbound HL7V2), responseVariable None (NO HL7 custom response: the plugin ACKed and accepted everything at the DLC layer), listener 3607 -&gt; 6661. Same lis_cache DB as the ErbaXL / MaglumiX8 channels - different device_model (&apos;DimensionEXL&apos;) and different demo barcodes, so all analyzers coexist in one schema. Machine-config generation (ErbaXL v15 / Pentra 400 v6 / MaglumiX8 v5 parity): GENERIC SUFFIX round - tube-suffix families learned from the MACHINE_CONFIG components (a NO-SUFFIX tube targets the WHOLE family on BOTH sides: order side pushes the bare rows PLUS every taught variant barcode, result side fans a bare family code out to every variant row, each carrying its OWN code, unit conversion and targets ({ test_id, component_id }); a mapped suffix isolates its variant; a bare code on a SUFFIXED tube is remapped to the variant the tube names - mislabel protection; adding a component { code:&apos;X&apos;, suffix:&apos;X-y&apos; } teaches the whole pattern with no code edit); TARGETS pattern: one payload row PER TARGET with BOTH ids so Laravel binds results with no lookup; download gate skips unknown/computed-only worklist codes; honesty policy names unmapped codes (zero data loss passthrough). STEP 2 is the Dimension bidirectional bridge: QRY^A19 (from the I frame, barcode in PID-3.1 / QRD-8) reads lis_cache.lis_worklists for the barcode candidates, applies the serve cascade + download gate and pushes the order INTO DimensionOrderRegistry (key default) - the plugin serves it on the instrument&apos;s next poll (1 s post-download cycle, p.1-24); ACK^D01 MSA|AA confirms the order and flips the served rows to processing, MSA|AE requeues with a loud reason log. STEP 3 maps ORU^R01 results (barcode = OBR-4.1, the Sample #; QC composites &lt;test&gt;^&lt;lot&gt;^CAL from OBR-4.2 CALIBRATION) through MACHINE_CONFIG and builds the SAME Laravel payload shape as the ErbaXL/MaglumiX8 channels plus the Dimension &apos;specimen&apos; block (sample type / priority / analysis time from the NTE trace rows and OBR-22). The lis_cache DB Writer queues rows idempotently by run_id &apos;DimensionEXL-&amp;lt;MSH-10&amp;gt;&apos; (wire-replay safe), completes the matched worklist rows per test and never calls Laravel directly. Offline-safe. Bundle: siemens-dimension-hl7-kit-v3 (LOGIC v2, scenarios v2, FIX-NOTES v1+v2, runner, simulator, mock channel, seed SQL, loaders, live test T0-T11, TCP + RS232-to-TCP guides, MAGLUMI-PATTERN-TO-DIMENSION map).</description>
+  <revision>1</revision>
+  <sourceConnector version="4.5.2">
+    <metaDataId>0</metaDataId>
+    <name>sourceConnector</name>
+    <properties class="com.mirth.connect.connectors.tcp.TcpReceiverProperties" version="4.5.2">
+      <pluginProperties/>
+      <listenerConnectorProperties version="4.5.2">
+        <host>0.0.0.0</host>
+        <port>6661</port>
+      </listenerConnectorProperties>
+      <sourceConnectorProperties version="4.5.2">
+        <responseVariable>None</responseVariable>
+        <respondAfterProcessing>true</respondAfterProcessing>
+        <processBatch>false</processBatch>
+        <firstResponse>true</firstResponse>
+        <processingThreads>1</processingThreads>
+        <resourceIds class="linked-hash-map">
+          <entry>
+            <string>Default Resource</string>
+            <string>[Default Resource]</string>
+          </entry>
+        </resourceIds>
+        <queueBufferSize>1000</queueBufferSize>
+      </sourceConnectorProperties>
+      <transmissionModeProperties class="com.bitdreamit.connect.plugins.transmission.dimension.shared.DimensionTransmissionModeProperties">
+        <pluginPointName>Siemens Dimension</pluginPointName>
+        <startOfMessageBytes>02</startOfMessageBytes>
+        <endOfMessageBytes>03</endOfMessageBytes>
+        <startOfFrameByte>2</startOfFrameByte>
+        <endOfFrameByte>3</endOfFrameByte>
+        <fieldSeparatorByte>28</fieldSeparatorByte>
+        <enquiryByte>5</enquiryByte>
+        <useChecksum>true</useChecksum>
+        <checksumByteLength>2</checksumByteLength>
+        <positiveAckByte>6</positiveAckByte>
+        <negativeAckByte>21</negativeAckByte>
+        <maxRetransmissions>4</maxRetransmissions>
+        <ackTimeoutMs>200</ackTimeoutMs>
+        <frameTimeoutMs>5000</frameTimeoutMs>
+        <autoResultAcceptance>true</autoResultAcceptance>
+        <resultAcceptanceStatus>A</resultAcceptanceStatus>
+        <autoPollResponse>true</autoPollResponse>
+        <autoEnqAck>true</autoEnqAck>
+        <orderLookupEnabled>true</orderLookupEnabled>
+        <orderQueueKey>default</orderQueueKey>
+        <includeChecksumInPayload>true</includeChecksumInPayload>
+        <messageOutputFormat>HL7_V2</messageOutputFormat>
+        <serverMode>true</serverMode>
+        <wireDebugEnabled>false</wireDebugEnabled>
+      </transmissionModeProperties>
+      <serverMode>true</serverMode>
+      <remoteAddress></remoteAddress>
+      <remotePort></remotePort>
+      <overrideLocalBinding>false</overrideLocalBinding>
+      <reconnectInterval>5000</reconnectInterval>
+      <receiveTimeout>0</receiveTimeout>
+      <bufferSize>65536</bufferSize>
+      <maxConnections>10</maxConnections>
+      <keepConnectionOpen>true</keepConnectionOpen>
+      <dataTypeBinary>false</dataTypeBinary>
+      <charsetEncoding>DEFAULT_ENCODING</charsetEncoding>
+      <respondOnNewConnection>0</respondOnNewConnection>
+      <responseAddress></responseAddress>
+      <responsePort></responsePort>
+    </properties>
+    <transformer version="4.5.2">
+      <elements>
+        <com.mirth.connect.plugins.javascriptstep.JavaScriptStep version="4.5.2">
+          <name>STEP 1 - CFG + Machine Config + HL7 Parse + Detect Mode</name>
+          <sequenceNumber>0</sequenceNumber>
+          <enabled>true</enabled>
+          <script>// ==========================================================================
+// DimensionEXL-hl7 - STEP 1: CFG + MACHINE_CONFIG + HL7 parse + mode detect
+// (v2.0 - machine-config generation on the bitdreamit-dimension extension:
+//  ErbaXL v15 / Pentra 400 v6 / MaglumiX8 v5 parity - the tube-suffix
+//  pattern is learned from MACHINE_CONFIG and works for ALL test families,
+//  now on the Dimension wire (PN D00396) too)
+// ==========================================================================
+// Companion bundle: siemens-dimension-hl7-kit-v3 (runner, simulator, mock
+// channel, seed SQL, loaders, LOGIC/scenarios/FIX-NOTES docs). Same
+// lis_cache DB as the ErbaXL / MaglumiX8 channels - different device_model
+// (&apos;DimensionEXL&apos;) and different demo barcodes, so all analyzers coexist
+// in one schema.
+//
+// TRANSPORT (Siemens PN D00396 Rev. 2 + the bitdreamit-dimension v2.2.0
+// transmission mode plugin): the analyzer speaks Dimension frames
+// (&lt;STX&gt;TYPE&lt;FS&gt;data&lt;FS&gt;CHK&lt;ETX&gt;) over TCP 6661 (direct TCP, or RS232
+// through a USR RS232-&gt;TCP converter). The PLUGIN owns the wire:
+//   - DLC layer: STX/ETX framing, Add-Mod-256 checksum, ACK/NAK,
+//     max 4 retransmissions, ackTimeoutMs 1000 ms - SYMMETRIC (both
+//     sides ACK every frame they receive)
+//   - auto responses: poll -&gt; D (order) / N (No Request), ENQ -&gt; ACK,
+//     results -&gt; Result Acceptance M-A
+//   - CONVERSION: R -&gt; ORU^R01, C -&gt; ORU^R01 (CALIBRATION), I -&gt; QRY^A19,
+//     M -&gt; ACK^D01, P -&gt; ACK^P01 - the scripts here see standard HL7 v2.5.1
+//     ER7 text, exactly like the MaglumiX8 channel sees MLLP ER7.
+//
+// Message classes this channel handles (converted by the plugin):
+//   ORU^R01  instrument -&gt; LIS  patient result (R frame)   -&gt; STEP 3 maps it,
+//                               the &apos;lis_cache DB Writer&apos; queues it
+//   ORU^R01  instrument -&gt; LIS  calibration (C frame, OBR-4.2 CALIBRATION)
+//                               -&gt; STEP 3 stores it under the QC composite
+//   QRY^A19  instrument -&gt; LIS  barcode query (I frame)   -&gt; STEP 2 feeds
+//                               DimensionOrderRegistry so the plugin&apos;s NEXT
+//                               poll downloads the order (zero-retry:
+//                               post-download poll cycle is 1 s, p.1-24)
+//   ACK^D01  instrument -&gt; LIS  download acceptance M-A / rejection M-R
+//                               -&gt; STEP 2 confirms/requeues the registry
+//                               order and updates the worklist rows
+//   ACK^P01 / ACK^N01        plugin self-acks for polls - logged, NOISE
+//
+// CFG is the ONLY channel-level block you normally edit. MACHINE_CONFIG is
+// the Dimension chemistry mapping (mirror of machine_test_mappings in
+// Laravel) used by STEP 3 to turn OBX codes into the Laravel payload - the
+// SAME payload shape the ErbaXL / MaglumiX8 channels emit, so lis_sync_push
+// / Laravel need no change.
+// ==========================================================================
+
+var CFG = {
+    // Identity - MUST match machines.device_model in Laravel AND the
+    // device_model column lis_sync_pull writes into lis_cache.lis_worklists.
+    DEVICE_MODEL: &apos;DimensionEXL&apos;,
+    HOST_ID: &apos;LIS&apos;,                    // MSH-3 sending app in OUR messages
+    PEER_APP: &apos;Dimension&apos;,             // MSH-3 of plugin-built messages (kept for filters)
+
+    // ---- local cache database (MariaDB 11.8 DEFAULT, PostgreSQL optional)
+    // ONE pattern block stays active; the flavor decides driver + URL + the
+    // result-INSERT SQL (the writer branches on DB_FLAVOR).
+    //
+    // -- Pattern A: MariaDB 11.8 (DEFAULT) --------------------------------
+    DB_FLAVOR: &apos;MARIADB&apos;,
+    DB_DRIVER: &apos;com.mysql.cj.jdbc.Driver&apos;,
+    DB_URL: &apos;jdbc:mysql://127.0.0.1:3306/lis_cache?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;characterEncoding=UTF-8&apos;,
+    DB_USER: &apos;mirth&apos;,
+    DB_PASS: &apos;CHANGE_ME&apos;,
+    //
+    // -- Pattern B: PostgreSQL --------------------------------------------
+    // Comment the 5 Pattern-A lines above, uncomment these 5:
+    // DB_FLAVOR: &apos;POSTGRESQL&apos;,
+    // DB_DRIVER: &apos;org.postgresql.Driver&apos;,
+    // DB_URL: &apos;jdbc:postgresql://127.0.0.1:5432/mirthdb&apos;,
+    // DB_USER: &apos;mirth&apos;,
+    // DB_PASS: &apos;&apos;,
+
+    MATCH_DEVICE_MODEL: true,          // false = match barcode only
+
+    MIN_BARCODE_LENGTH: 2,             // ignore junk ids like &apos;0&apos;
+
+    // ---- bidirectional download (DimensionOrderRegistry) ----------------
+    // MUST equal the channel transmission-mode property &apos;orderQueueKey&apos;
+    // (default &apos;default&apos;). STEP 2 pushes served orders into the registry;
+    // the plugin answers the analyzer&apos;s next poll with the D frame.
+    // Registry orders carry the INSTRUMENT test spelling (component.code,
+    // uppercase) - the instrument rejects unknown applications with
+    // M-R reason 5 (&quot;Error in test request&quot;, manual p.1-13).
+    REGISTRY_KEY: &apos;default&apos;,
+    // Dimension Sample # field limit (PN D00396 Table 1-12): keep barcodes
+    // within 12 chars; the patient field takes up to 27 chars.
+    MAX_SAMPLE_ID_LENGTH: 12,
+    MAX_PATIENT_LENGTH: 27,
+
+    // lis_worklists.sample_type (lowercase) -&gt; Dimension sample-type digit
+    // (PN D00396 Table 1-12: 1 serum, 2 plasma, 3 urine, 4 CSF, W WB).
+    SAMPLE_TYPE_CODE_MAP: { serum: &apos;1&apos;, plasma: &apos;2&apos;, urine: &apos;3&apos;, csf: &apos;4&apos;,
+                            &apos;whole blood&apos;: &apos;W&apos;, wb: &apos;W&apos; },
+    DEFAULT_SAMPLE_TYPE_CODE: &apos;1&apos;,
+
+    // lis_worklists.priority -&gt; Dimension priority digit
+    // (Table 1-12: 0 routine, 1 STAT, 2 ASAP, 3 QC, 4 XQC).
+    PRIORITY_CODE_MAP: { routine: &apos;0&apos;, low: &apos;0&apos;, urgent: &apos;1&apos;, high: &apos;1&apos;,
+                         stat: &apos;1&apos; },
+    DEFAULT_PRIORITY_CODE: &apos;0&apos;,
+
+    // ---- v4 targets pattern --------------------------------------------
+    // A target whose test_id is still null (config TODO - the user&apos;s own
+    // &apos;not in export: paste its test_id&apos; row) is SKIPPED with a loud log
+    // when this is true; set false to emit such rows with test_id null
+    // anyway. Passthrough rows (analyzer codes no component maps) are
+    // ALWAYS emitted with test_id / component_id null - zero data loss,
+    // Laravel parks them (parkUnmatched) exactly like the ErbaXL channel.
+    OMIT_ROWS_WITHOUT_TEST_ID: true,
+
+    // ---- optional mirror (TCP Sender destination, default OFF) ---------
+    // When MIRROR_HOST is non-empty AND MIRROR_PORT &gt; 0, every ORU^R01
+    // result message is ALSO forwarded (ER7 re-serialized by the HL7 v2.x
+    // outbound encoder) through the &apos;TCP Sender (optional mirror)&apos;
+    // destination. Keep it empty for the plain lis_cache deployment.
+    // NEVER point it at this channel&apos;s own listener (TCP 6661).
+    MIRROR_HOST: &apos;&apos;,
+    MIRROR_PORT: 0,
+
+    // The lis_cache demo rows have NO department / diagnosis columns.
+    // Dimension worklist downloads carry patient + sample fields only
+    // (Table 1-12), so PV1 / DG1 equivalents do not exist - the switches
+    // are kept for cross-kit parity and are logged as no-ops.
+    SERVE_INCLUDE_PV1: false,
+    SERVE_INCLUDE_DG1: false,
+    DEFAULT_PATIENT_CLASS: &apos;Outpatient&apos;,
+    DEFAULT_DEPARTMENT: &apos;&apos;,
+    DEFAULT_DOCTOR: &apos;&apos;
+};
+
+// ------------------------------------------------------------------
+// MACHINE_CONFIG - v4 TARGETS pattern (demo config - paste YOUR pairs)
+// ------------------------------------------------------------------
+// ONE entry per analyzer code; the Laravel rows resolve through TARGETS:
+//   code     : the DIMENSION INSTRUMENT test name (PN D00396 application
+//              mnemonic, e.g. ALTI / CRE2 / GLU / BUN). It is BOTH the
+//              OBX-3.1 code the plugin reports AND the test name pushed
+//              into the download registry - one spelling everywhere.
+//   suffix   : GENERIC SUFFIX round (ErbaXL v15 / Pentra 400 v6 /
+//              MaglumiX8 v5 parity) - the tube-suffix pattern works for
+//              ALL test families on the Dimension wire too. A tube
+//              barcode that ENDS in a taught suffix (2612190016-1H)
+//              targets exactly that variant; a NO-SUFFIX tube
+//              (2612190016) targets the WHOLE family (order side: the
+//              bare rows PLUS the taught variant barcodes are pushed;
+//              result side: a bare family code fans out to every
+//              variant, a bare code on a SUFFIXED tube is remapped to
+//              that variant). Data-driven: adding a component
+//              { code:&apos;GLU&apos;, suffix:&apos;GLU-1H&apos; } teaches the whole
+//              pattern with no code edit.
+//   channel  : the machine&apos;s test channel number (metadata, logged only;
+//              null = computed-only code, never downloaded)
+//   unit     : unit of the EMITTED row (config unit WINS over OBX-6 -
+//              the mmol/L GLU variants convert a mg/dL report)
+//   targets  : [{ test_id, component_id }, ...] - ONE payload row PER
+//              TARGET, each row carrying BOTH ids, so Laravel binds the
+//              result to the exact test + component with NO lookup.
+//              One reported code fans out to EVERY target of EVERY
+//              component with that code; Laravel routes rows by
+//              test_id + component_id and parks the ones not ordered.
+//   functions: run in order (identical engine to ErbaXL / MaglumiX8):
+//                unit_convert { factor, from, to }  (reported-unit aware)
+//                round        { decimal }
+//                format       { type:&apos;comma&apos; }
+//                computed     { formula }  BII_FROM_BIT_BID,
+//                             LDLC_FRIEDEWALD (inputs resolved by
+//                             component NAME; guards kept)
+//
+// The config below is the DEMO config: demo machine_id / api_key and
+// demo UUID pairs you can paste straight into a fresh Laravel - replace
+// them with YOUR production pairs. The placeholder comments are the
+// config TODOs kept from the kit pattern: BUN has targets: [] and one
+// GLU-2H target has test_id: null (&apos;not in export: paste its test_id&apos;).
+// Until those are pasted:
+//   - components with NO targets never consume their code - the raw
+//     value still reaches Laravel as a passthrough row (zero data loss);
+//   - targets with a null test_id are SKIPPED with a loud log
+//     (CFG.OMIT_ROWS_WITHOUT_TEST_ID, default true).
+var MACHINE_CONFIG = {
+    machine_id: &apos;01a23811-0000-7000-8000-d1a00000e001&apos;,
+    api_key:    &apos;01a23810-0000-7000-8000-d1a00000e002&apos;,
+    directional: &apos;bidirectional&apos;,
+    sample_type: &apos;serum&apos;,
+
+    serve_orders: true,
+    manual_barcode_expand: true,
+
+    components: [
+        // ---- GLUCOSE family: one instrument code (GLU), four timing variants
+        // (the demo family that proves the generic suffix machinery on the
+        // Dimension wire; mmol/L variants convert the mg/dL report)
+        { name: &apos;Fasting Plasma Glucose&apos;, code: &apos;GLU&apos;, suffix: &apos;GLU-F&apos;, channel: 1, unit: &apos;mg/dL&apos;, ref_range: null, order: 1,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00b000101&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00b000201&apos; }
+          ],
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] },
+        { name: &apos;Random Plasma Glucose&apos;, code: &apos;GLU&apos;, suffix: &apos;GLU-R&apos;, channel: 1, unit: &apos;mg/dL&apos;, ref_range: null, order: 1,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00b000102&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00b000202&apos; }
+          ],
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] },
+        { name: &apos;Fasting Plasma Glucose (mmol/L)&apos;, code: &apos;GLU&apos;, suffix: &apos;GLU-F&apos;, channel: 1, unit: &apos;mmol/L&apos;, ref_range: null, order: 1,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00b000103&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00b000203&apos; }
+          ],
+          functions: [{ name: &apos;unit_convert&apos;, params: { factor: 0.05551, from: &apos;mg/dL&apos;, to: &apos;mmol/L&apos; } }, { name: &apos;round&apos;, params: { decimal: 2 } }] },
+        { name: &apos;Plasma Glucose 1 hr after 75gm glucose intake&apos;, code: &apos;GLU&apos;, suffix: &apos;GLU-1H&apos;, channel: 1, unit: &apos;mg/dL&apos;, ref_range: null, order: 3,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00b000104&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00b000204&apos; }
+          ],
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] },
+        { name: &apos;Plasma Glucose 2 hrs after BF&apos;, code: &apos;GLU&apos;, suffix: &apos;GLU-2H&apos;, channel: 1, unit: &apos;mg/dL&apos;, ref_range: null, order: 3,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00b000105&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00b000205&apos; },
+              { test_id: null, component_id: &apos;01a23900-0000-7000-8000-d1a00b000206&apos; }   // not in export: paste its test_id
+          ],
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] },
+
+        // ---- REAL capture codes (live EXL captures 11-Nov-2025: ALTI 72
+        // U/L + CRE2 0.59 mg/dL on sample 152)
+        { name: &apos;ALT (SGPT)&apos;, code: &apos;ALTI&apos;, channel: 2, unit: &apos;U/L&apos;, ref_range: null, order: 1,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00a000101&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00a000201&apos; }
+          ],
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] },
+        { name: &apos;Creatinine&apos;, code: &apos;CRE2&apos;, channel: 3, unit: &apos;mg/dL&apos;, ref_range: null, order: 1,
+          targets: [
+              { test_id: &apos;01a23900-0000-7000-8000-d1a00c000101&apos;, component_id: &apos;01a23900-0000-7000-8000-d1a00c000201&apos; }
+          ],
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] },
+
+        // ---- PLACEHOLDER code: paste-pending (the AST/Alb/Urea class of
+        // the reference kits) - the code stays UNCONSUMED, its values pass
+        // through with null ids until the Laravel pairs are pasted
+        { name: &apos;Urea (BUN)&apos;, code: &apos;BUN&apos;, channel: 4, unit: &apos;mg/dL&apos;, ref_range: null, order: 1,
+          targets: [],   // NEW TEST: paste test_id + component_id
+          functions: [{ name: &apos;round&apos;, params: { decimal: 2 } }] }
+    ]
+};
+
+// --------------------------------------------------- channel behavior
+var MCFG = MACHINE_CONFIG;
+var MACHINE_DIR = String(MCFG.directional == null ? &apos;bidirectional&apos; : MCFG.directional).toLowerCase();
+var SERVE_ORDERS = (MCFG.serve_orders === undefined || MCFG.serve_orders === null)
+    ? (MACHINE_DIR === &apos;bidirectional&apos;)
+    : !!MCFG.serve_orders;
+
+// manual_barcode_expand (config parity with the ErbaXL pattern): in the
+// ErbaXL ASTM channel it expands assistant-keyed 4/5-digit tube ids. The
+// Dimension flow has NO keyed short-barcode input - the I frame carries
+// the full barcode - so the switch is derived and logged at deploy for
+// parity, but expands nothing here.
+var EXPAND_MANUAL_BARCODES = (MCFG.manual_barcode_expand === undefined
+        || MCFG.manual_barcode_expand === null)
+    ? true
+    : !!MCFG.manual_barcode_expand;
+
+// -------------------------------------------- config duplicate self-check
+// v4 TARGETS-aware guard: the GLU family (five components, one code,
+// disjoint targets) is LEGAL. What Laravel cannot version is the SAME
+// (code, unit, test_id, component_id) pair emitted twice. Warn once per
+// deploy (same guard as the ErbaXL audit H6, retargeted to pairs).
+if (!globalChannelMap.get(&apos;dimensionComponentDupWarned&apos;)) {
+    var _pairSeen = {}, _pairFound = [];
+    for (var _dci = 0; _dci &lt; MACHINE_CONFIG.components.length; _dci++) {
+        var _dc = MACHINE_CONFIG.components[_dci];
+        if (!_dc || !_dc.code || !_dc.targets) { continue; }
+        for (var _dti = 0; _dti &lt; _dc.targets.length; _dti++) {
+            var _dt = _dc.targets[_dti] || {};
+            var _dkey = String(_dc.code).toUpperCase() + &apos;|&apos;
+                      + String(_dc.unit == null ? &apos;&apos; : _dc.unit).toLowerCase() + &apos;|&apos;
+                      + String(_dt.test_id == null ? &apos;&apos; : _dt.test_id) + &apos;|&apos;
+                      + String(_dt.component_id == null ? &apos;&apos; : _dt.component_id);
+            if (_pairSeen[_dkey] &amp;&amp; _pairFound.indexOf(_dkey) &lt; 0) { _pairFound.push(_dkey); }
+            _pairSeen[_dkey] = 1;
+        }
+    }
+    if (_pairFound.length &gt; 0) {
+        logger.warn(&apos;[DimensionEXL] MACHINE_CONFIG emits DUPLICATE payload rows for: &apos;
+            + _pairFound.join(&apos;, &apos;) + &apos; - keep ONE component per &apos;
+            + &apos;(code, unit, test_id, component_id) or Laravel versions one &apos;
+            + &apos;row over the other (audit H6)&apos;);
+    }
+    globalChannelMap.put(&apos;dimensionComponentDupWarned&apos;, &apos;true&apos;);
+}
+
+// ======================= GENERIC SUFFIX ROUND ==========================
+// Ported verbatim from the ErbaXL-wl-rs v15 / Pentra-400 v6 / MaglumiX8 v5
+// channel generation onto the Dimension HL7 conversion output. The
+// tube-suffix pattern is GENERIC for ALL test families and learned from
+// MACHINE_CONFIG - no hardcoded family:
+//
+//   SUFFIX_MAP        tube suffix &apos;F&apos; -&gt; variant test code &apos;GLU-F&apos;
+//                     (taught by every component { code, suffix } pair)
+//   FAMILY_VARIANTS   family &apos;GLU&apos; -&gt; [&apos;GLU-F&apos;,&apos;GLU-R&apos;,&apos;GLU-1H&apos;,&apos;GLU-2H&apos;]
+//   parseTubeBarcode  &apos;2612190016-1H&apos; -&gt; { full, base:&apos;2612190016&apos;, suffix:&apos;1H&apos; }
+//   barcodeCandidatesFor  [full, base] + taught variant barcodes when the
+//                     tube names no variant (no-suffix tube = WHOLE family)
+//   selectServeRows   the serve cascade (exact / base+variants / base+suffix
+//                     / suffix-unmapped-base / no-match / suffix-no-match)
+//   remapBareByTubeSuffix  a bare family code reported on a SUFFIXED tube
+//                     is renamed to the variant the tube names (sibling
+//                     variants never - mislabel protection)
+//
+// Families WITHOUT variants (ALTI, CRE2, BUN, ...) are unaffected: one
+// row, one target set - the generic rule degenerates to the old behavior.
+// MIXED-CASE LESSON (Maglumi v5 fix kept): the raw maps key UPPERCASE -
+// every family lookup uppercases BEFORE bareCodeOf.
+var SUFFIX_MAP = (function () {
+    var m = {};
+    for (var i = 0; i &lt; MACHINE_CONFIG.components.length; i++) {
+        var c = MACHINE_CONFIG.components[i];
+        if (!c || !c.code || !c.suffix) { continue; }
+        var code = String(c.code).toUpperCase();
+        var suf = String(c.suffix).toUpperCase();
+        if (suf.indexOf(code + &apos;-&apos;) !== 0) { continue; }        // not a variant of code
+        var tube = suf.substring(code.length + 1);
+        if (tube.length === 0) { continue; }
+        if (m[tube] === undefined) { m[tube] = suf; }           // first component wins
+    }
+    return m;
+})();
+
+// tube suffix (&apos;F&apos;,&apos;R&apos;,&apos;1H&apos;,...) -&gt; LIS variant test code (&apos;GLU-F&apos;,...) or &apos;&apos;
+function suffixTestCode(tubeSuffix) {
+    return SUFFIX_MAP[String(tubeSuffix == null ? &apos;&apos; : tubeSuffix).trim().toUpperCase()] || &apos;&apos;;
+}
+
+// bare analyzer code behind a variant (&apos;GLU-F&apos; -&gt; &apos;GLU&apos;), or &apos;&apos;
+function bareCodeOf(variantCode) {
+    var v = String(variantCode == null ? &apos;&apos; : variantCode);
+    var dash = v.indexOf(&apos;-&apos;);
+    return (dash &gt; 0) ? v.substring(0, dash) : &apos;&apos;;
+}
+
+// families learned ONCE from the SUFFIX_MAP: { family: [variants...] }
+var FAMILY_VARIANTS = (function () {
+    var m = {};
+    for (var k in SUFFIX_MAP) {
+        if (!SUFFIX_MAP.hasOwnProperty(k)) { continue; }
+        var variant = String(SUFFIX_MAP[k]).toUpperCase();
+        var fam = bareCodeOf(variant);
+        if (fam === &apos;&apos;) { continue; }
+        if (m[fam] === undefined) { m[fam] = []; }
+        if (m[fam].indexOf(variant) &lt; 0) { m[fam].push(variant); }
+    }
+    return m;
+})();
+
+// does testCode belong to the variant family &apos;familyBare&apos;? Data-driven:
+// true for the bare code itself and for every variant the config teaches.
+// Unknown codes are never family members.
+function isVariantOfFamily(testCode, familyBare) {
+    var tc = String(testCode == null ? &apos;&apos; : testCode).trim().toUpperCase();
+    var fam = String(familyBare == null ? &apos;&apos; : familyBare).trim().toUpperCase();
+    if (tc.length === 0 || fam.length === 0) { return false; }
+    if (tc === fam) { return true; }
+    var variants = FAMILY_VARIANTS[fam];
+    if (variants === undefined) { return false; }
+    for (var i = 0; i &lt; variants.length; i++) {
+        if (variants[i] === tc) { return true; }
+    }
+    return false;
+}
+
+// tube barcode -&gt; { full, base, suffix }. The suffix is everything after
+// the FIRST dash, uppercased; QC composites and NOBC- quarantine barcodes
+// carry no taught suffix and stay variant-blind.
+function parseTubeBarcode(bc) {
+    var v = String(bc == null ? &apos;&apos; : bc).trim();
+    var out = { full: v, base: v, suffix: &apos;&apos; };
+    if (v.length === 0) { return out; }
+    var dash = v.indexOf(&apos;-&apos;);
+    if (dash &gt; 0) {
+        out.base = v.substring(0, dash);
+        out.suffix = v.substring(dash + 1).toUpperCase();
+    }
+    return out;
+}
+
+// does the TUBE name a specific variant? true when the tube suffix is empty
+// OR not taught by any component (unmapped suffixes are stripped - the tube
+// is variant-blind). A mapped suffix (-1H -&gt; GLU-1H) names one variant.
+function tubeNamesNoVariant(bcInfo) {
+    return suffixTestCode(bcInfo.suffix) === &apos;&apos;;
+}
+
+// barcode lookup candidates for ONE parsed tube: the analyzer-sent pair
+// [full, base] - plus, for a NO-SUFFIX tube, the taught variant barcodes
+// of the same base (2612190016-F / -R / -1H / -2H ...). The no-suffix rule
+// serves the WHOLE family, so rows stored under variant barcodes must be
+// fetched too. Used by STEP 2 (serve select) and STEP 3 (payload
+// candidates -&gt; Writer link select).
+function barcodeCandidatesFor(bcInfo) {
+    var cands = [String(bcInfo.full)];
+    if (String(bcInfo.base) !== String(bcInfo.full)) { cands.push(String(bcInfo.base)); }
+    if (tubeNamesNoVariant(bcInfo)) {
+        for (var k in SUFFIX_MAP) {
+            if (SUFFIX_MAP.hasOwnProperty(k)) {
+                var vc = bcInfo.base + &apos;-&apos; + k;
+                if (cands.indexOf(vc) &lt; 0) { cands.push(vc); }
+            }
+        }
+    }
+    return cands;
+}
+
+// matching cascade over the pending rows fetched for the barcode candidates
+// (ErbaXL v15 verbatim semantics):
+//   1. rows stored under the exact tube barcode   -&gt; serve them all
+//   2. rows stored under the base barcode:
+//        suffix mapped   -&gt; LIS test of the suffix (or the bare base code
+//                           wildcard) first, then every other NON-VARIANT
+//                           test of the base (sibling variants of the SAME
+//                           family are NEVER served - they would mislabel
+//                           the tube)
+//        suffix unmapped -&gt; the suffix is auto-STRIPPED and ALL base rows
+//                           are served with their normal codes
+//        no suffix       -&gt; the WHOLE FAMILY - all rows of the bare
+//                           barcode PLUS the rows stored under the taught
+//                           variant barcodes (rule base+variants)
+// returns { rows: [...], rule: &apos;exact|base+variants|base|base+suffix|suffix-unmapped-base|no-match|suffix-no-match&apos; }
+function selectServeRows(rows, bcInfo) {
+    var fullRows = [];
+    var baseRows = [];
+    var variantTubeRows = [];      // rows under &lt;base&gt;-&lt;taught suffix&gt;
+    for (var i = 0; i &lt; rows.length; i++) {
+        var rb = String(rows[i].barcode == null ? &apos;&apos; : rows[i].barcode);
+        if (rb === bcInfo.full) { fullRows.push(rows[i]); }
+        else if (rb === bcInfo.base) { baseRows.push(rows[i]); }
+        else if (tubeNamesNoVariant(bcInfo)
+                 &amp;&amp; rb.indexOf(bcInfo.base + &apos;-&apos;) === 0
+                 &amp;&amp; suffixTestCode(rb.substring(bcInfo.base.length + 1)) !== &apos;&apos;) {
+            variantTubeRows.push(rows[i]);        // taught variant barcode of THIS tube
+        }
+    }
+    if (tubeNamesNoVariant(bcInfo)) {
+        // no-suffix rule (variant-blind tube: no suffix, or a suffix no
+        // component teaches - it is stripped): everything pending for this
+        // tube base - the exact/bare rows AND every taught variant-barcode
+        // row. Sibling isolation only applies when the tube NAMES a variant.
+        var all = fullRows.concat(baseRows).concat(variantTubeRows);
+        if (all.length &gt; 0) {
+            return { rows: all, rule: (variantTubeRows.length &gt; 0 ? &apos;base+variants&apos; : &apos;exact&apos;) };
+        }
+        return { rows: [], rule: &apos;no-match&apos; };
+    }
+    if (fullRows.length &gt; 0) { return { rows: fullRows, rule: &apos;exact&apos; }; }
+    if (baseRows.length &gt; 0) {
+        var want = suffixTestCode(bcInfo.suffix);
+        if (want === &apos;&apos;) {
+            // NO component teaches this tube suffix -&gt; strip it and serve
+            // the plain base rows (normal codes). Logged loudly in STEP 2
+            // so an unexpected suffix is never silent.
+            return { rows: baseRows, rule: &apos;suffix-unmapped-base&apos; };
+        }
+        // the suffix IS the tube identity: serve only when the variant
+        // it names (or the bare family code as a wildcard) is actually
+        // pending; sibling variants are never served (would mislabel).
+        var bare = bareCodeOf(want);
+        var variantRows = [];
+        var otherRows = [];
+        for (var j = 0; j &lt; baseRows.length; j++) {
+            var tc = String(baseRows[j].testCode == null ? &apos;&apos; : baseRows[j].testCode).trim().toUpperCase();
+            if (tc === want || (bare !== &apos;&apos; &amp;&amp; tc === bare)) { variantRows.push(baseRows[j]); }
+            else if (!isVariantOfFamily(tc, bare)) { otherRows.push(baseRows[j]); }
+        }
+        if (variantRows.length === 0) { return { rows: [], rule: &apos;suffix-no-match&apos; }; }
+        return { rows: variantRows.concat(otherRows), rule: &apos;base+suffix&apos; };
+    }
+    return { rows: [], rule: &apos;no-match&apos; };
+}
+
+// result-side remap: the analyzer reported the BARE family code (e.g.
+// GLU) on a tube whose barcode carries a mapped suffix -&gt; rename it to
+// the LIS variant code the tube names (2612190016-1H + OBX-3 GLU -&gt;
+// GLU-1H). Generic: works for ANY variant family a component defines.
+// Mutates the raw* maps. Returns a note or &apos;&apos; when nothing moved.
+function remapBareByTubeSuffix(rawValues, rawStrings, rawMeta, tubeSuffix) {
+    if (tubeSuffix == null || String(tubeSuffix) === &apos;&apos;) { return &apos;&apos;; }
+    var want = suffixTestCode(tubeSuffix);
+    if (want === &apos;&apos;) { return &apos;&apos;; }
+    var bare = bareCodeOf(want);
+    if (bare === &apos;&apos;) { return &apos;&apos;; }
+    if (rawValues[want] !== undefined || rawStrings[want] !== undefined) { return &apos;&apos;; }
+    var hadNum = rawValues[bare] !== undefined;
+    var hadStr = rawStrings[bare] !== undefined &amp;&amp; String(rawStrings[bare]).length &gt; 0;
+    if (!hadNum &amp;&amp; !hadStr) { return &apos;&apos;; }
+    if (hadNum) { rawValues[want] = rawValues[bare]; delete rawValues[bare]; }
+    if (hadStr) { rawStrings[want] = rawStrings[bare]; delete rawStrings[bare]; }
+    if (rawMeta[bare] !== undefined) { rawMeta[want] = rawMeta[bare]; delete rawMeta[bare]; }
+    return bare + &apos; -&gt; &apos; + want + &apos; (tube suffix -&apos; + tubeSuffix + &apos;)&apos;;
+}
+
+// ------------------------------------- test code -&gt; component lookup
+// Built ONCE: LIS test_code (worklist side) -&gt; MACHINE_CONFIG component.
+// Exact variant first (&apos;GLU-F&apos;), then the family wildcard (bare &apos;GLU&apos;
+// resolves through any component of the GLU family - the same cascade the
+// serve rows use). STEP 2 uses this as the DOWNLOAD GATE: a worklist code
+// that resolves to NO component (unknown) or to a computed-only row
+// (channel null) is skipped with a warning - the instrument never
+// receives a test name it has no application for (M-R reason 5 guard).
+var TEST_CODE_COMPONENT = (function () {
+    var exact = {}, family = {};
+    for (var i = 0; i &lt; MACHINE_CONFIG.components.length; i++) {
+        var c = MACHINE_CONFIG.components[i];
+        if (!c || !c.code) { continue; }
+        var full = String(c.suffix ? c.suffix : c.code).toUpperCase();
+        if (exact[full] === undefined) { exact[full] = c; }
+        var dash = full.indexOf(&apos;-&apos;);
+        if (dash &gt; 0) {
+            var bare = full.substring(0, dash);
+            if (family[bare] === undefined) { family[bare] = c; }
+        }
+    }
+    return { exact: exact, family: family };
+})();
+
+// LIS test_code -&gt; component (exact variant, then family wildcard), or null
+function componentForTestCode(tc) {
+    var v = String(tc == null ? &apos;&apos; : tc).trim().toUpperCase();
+    if (v.length === 0) { return null; }
+    return TEST_CODE_COMPONENT.exact[v] || TEST_CODE_COMPONENT.family[v] || null;
+}
+
+// --------------------------------------------------- deploy audit (once)
+// Logs the resolved variant-families map, the machine-code map and the
+// targets paste list, so a deploy log answers &quot;which families does this
+// channel isolate?&quot; and &quot;which UUID pairs are still missing?&quot; without
+// reading the config.
+if (!globalChannelMap.get(&apos;dimensionSuffixAuditLogged&apos;)) {
+    var _famParts = [];
+    for (var _fk in FAMILY_VARIANTS) {
+        if (FAMILY_VARIANTS.hasOwnProperty(_fk)) {
+            _famParts.push(_fk + &apos;=&apos; + FAMILY_VARIANTS[_fk].join(&apos;|&apos;));
+        }
+    }
+    logger.info(&apos;[DimensionEXL] v1 variant families (tube-suffix pattern, generic): &apos;
+        + (_famParts.length &gt; 0 ? _famParts.join(&apos;, &apos;)
+                                : &apos;(none taught - every component is variant-less)&apos;));
+    var _cmMap = {}, _cmComputed = [];
+    for (var _ci = 0; _ci &lt; MACHINE_CONFIG.components.length; _ci++) {
+        var _cc = MACHINE_CONFIG.components[_ci];
+        if (!_cc || !_cc.code) { continue; }
+        var _clabel = String(_cc.suffix ? _cc.suffix : _cc.code);
+        if (_cc.channel === null) { _cmComputed.push(_clabel); continue; }
+        var _ck = String(_cc.code).toUpperCase();
+        if (_cmMap[_ck] === undefined) { _cmMap[_ck] = []; }
+        if (_cmMap[_ck].indexOf(_clabel) &lt; 0) { _cmMap[_ck].push(_clabel); }
+    }
+    var _cmParts = [];
+    for (var _cmK in _cmMap) {
+        if (_cmMap.hasOwnProperty(_cmK)) { _cmParts.push(_cmK + &apos;=&apos; + _cmMap[_cmK].join(&apos;|&apos;)); }
+    }
+    if (_cmComputed.length &gt; 0) { _cmParts.push(&apos;computed(never ordered):&apos; + _cmComputed.join(&apos;|&apos;)); }
+    logger.info(&apos;[DimensionEXL] MACHINE_CONFIG machine-code map (code=variants): &apos; + _cmParts.join(&apos;, &apos;));
+    // targets audit: name every component that still lacks its Laravel
+    // UUID pairs (targets [], or a pair with test_id null) - the paste list.
+    var _tgMissing = [], _tgNullTest = [], _tgTotal = 0, _tgPairs = 0;
+    for (var _ti = 0; _ti &lt; MACHINE_CONFIG.components.length; _ti++) {
+        var _tc2 = MACHINE_CONFIG.components[_ti];
+        if (!_tc2 || !_tc2.code) { continue; }
+        var _tg = (_tc2.targets != null &amp;&amp; typeof _tc2.targets.length === &apos;number&apos;) ? _tc2.targets : [];
+        _tgTotal++;
+        _tgPairs += _tg.length;
+        if (_tg.length === 0) {
+            _tgMissing.push(String(_tc2.suffix ? _tc2.suffix : _tc2.code));
+        } else {
+            for (var _tj = 0; _tj &lt; _tg.length; _tj++) {
+                var _tp = _tg[_tj] || {};
+                if (_tp.test_id == null) {
+                    _tgNullTest.push(String(_tc2.suffix ? _tc2.suffix : _tc2.code)
+                        + &apos;(&apos; + (_tp.component_id == null ? &apos;?&apos; : _tp.component_id) + &apos;)&apos;);
+                }
+            }
+        }
+    }
+    if (_tgMissing.length &gt; 0 || _tgNullTest.length &gt; 0) {
+        logger.warn(&apos;[DimensionEXL] v1 targets audit: &apos; + _tgPairs + &apos; UUID pair(s) loaded for &apos;
+            + _tgTotal + &apos; component(s); PASTE STILL NEEDED -&gt;&apos;
+            + (_tgMissing.length &gt; 0 ? &apos; empty targets: [&apos; + _tgMissing.join(&apos;, &apos;) + &apos;]&apos; : &apos;&apos;)
+            + (_tgNullTest.length &gt; 0 ? &apos; test_id:null pairs: [&apos; + _tgNullTest.join(&apos;, &apos;) + &apos;]&apos; : &apos;&apos;)
+            + &apos; (rows still emit and Laravel heals by code until the pairs are pasted)&apos;);
+    } else {
+        logger.info(&apos;[DimensionEXL] v1 targets audit: &apos; + _tgPairs + &apos; UUID pair(s) loaded for &apos;
+            + _tgTotal + &apos; component(s) - all linked&apos;);
+    }
+    globalChannelMap.put(&apos;dimensionSuffixAuditLogged&apos;, &apos;true&apos;);
+}
+
+// ----------------------------------------------------------------- helpers
+// (declared here so STEP 2 / STEP 3 share them - transformer steps run in
+//  one JavaScript scope, same as the ErbaXL / MaglumiX8 channels)
+
+function fld(fields, n) {
+    // 1-based HL7 field of a segment fields list. MSH fields were spliced
+    // so fields[n] == MSH-n (fields[1] = &apos;|&apos;, fields[2] = &apos;^~\&amp;&apos;).
+    return (fields != null &amp;&amp; fields.length &gt; n) ? String(fields[n] == null ? &apos;&apos; : fields[n]) : &apos;&apos;;
+}
+
+function comp(value, n) {
+    // n-th (1-based) &apos;^&apos; component of an HL7 field
+    var parts = String(value == null ? &apos;&apos; : value).split(&apos;^&apos;);
+    return (parts.length &gt;= n) ? String(parts[n - 1] == null ? &apos;&apos; : parts[n - 1]) : &apos;&apos;;
+}
+
+function escXml(s) {
+    return String(s == null ? &apos;&apos; : s)
+        .replace(/&amp;/g, &apos;&amp;amp;&apos;).replace(/&lt;/g, &apos;&amp;lt;&apos;).replace(/&gt;/g, &apos;&amp;gt;&apos;);
+}
+
+// MSH-7 timestamps - yyyyMMddHHmmss, Dhaka-local.
+// Belt and braces: also start Mirth with -Duser.timezone=Asia/Dhaka.
+function hl7Timestamp() {
+    try {
+        var f = new java.text.SimpleDateFormat(&apos;yyyyMMddHHmmss&apos;);
+        f.setTimeZone(java.util.TimeZone.getTimeZone(&apos;Asia/Dhaka&apos;));
+        return String(f.format(new java.util.Date()));
+    } catch (noJava) {
+        // outside Mirth (offline unit tests): Asia/Dhaka = UTC+6, no DST
+        var d = new Date(Date.now() + 6 * 3600 * 1000);
+        function p(n, w) { var s = String(n); while (s.length &lt; w) { s = &apos;0&apos; + s; } return s; }
+        return String(d.getUTCFullYear()) + p(d.getUTCMonth() + 1, 2) + p(d.getUTCDate(), 2)
+             + p(d.getUTCHours(), 2) + p(d.getUTCMinutes(), 2) + p(d.getUTCSeconds(), 2);
+    }
+}
+
+// HL7 TS -&gt; &apos;YYYY-MM-DD HH:MM:SS&apos; (payload date / completed_at), else null
+function dbDateString(hl7ts) {
+    var digits = String(hl7ts == null ? &apos;&apos; : hl7ts).replace(/[^0-9]/g, &apos;&apos;);
+    if (digits.length &gt;= 14) {
+        return digits.substring(0, 4) + &apos;-&apos; + digits.substring(4, 6) + &apos;-&apos; + digits.substring(6, 8)
+             + &apos; &apos; + digits.substring(8, 10) + &apos;:&apos; + digits.substring(10, 12) + &apos;:&apos; + digits.substring(12, 14);
+    }
+    if (digits.length &gt;= 8) {
+        return digits.substring(0, 4) + &apos;-&apos; + digits.substring(4, 6) + &apos;-&apos; + digits.substring(6, 8) + &apos; 00:00:00&apos;;
+    }
+    return null;
+}
+
+function validBarcode(bc) {
+    // Dimension sample ids are plain strings (Sample # field, Table 1-12).
+    var v = String(bc == null ? &apos;&apos; : bc).trim();
+    if (v.length &lt; CFG.MIN_BARCODE_LENGTH) { return &apos;&apos;; }
+    if (v === &apos;0&apos;) { return &apos;&apos;; }
+    return v;
+}
+
+function dbToHl7Name(dbName) {
+    // DB patient_name &apos;LAST,FIRST&apos; -&gt; HL7 PID-5 &apos;LAST^FIRST&apos;
+    var n = String(dbName == null ? &apos;&apos; : dbName).trim();
+    if (n.length === 0) { return &apos;&apos;; }
+    var idx = n.indexOf(&apos;,&apos;);
+    if (idx &gt;= 0) {
+        var last = n.substring(0, idx).trim();
+        var first = n.substring(idx + 1).trim();
+        return last + (first.length &gt; 0 ? &apos;^&apos; + first : &apos;&apos;);
+    }
+    return n.replace(/\s+/g, &apos;^&apos;);
+}
+
+function hl7ToDbName(hl7Name) {
+    // HL7 PID-5 &apos;LAST^FIRST&apos; -&gt; DB patient_name &apos;LAST,FIRST&apos;
+    var n = String(hl7Name == null ? &apos;&apos; : hl7Name).trim();
+    if (n.length === 0) { return &apos;&apos;; }
+    var comps = n.split(&apos;^&apos;);
+    var last = (comps.length &gt; 0 ? comps[0] : &apos;&apos;).trim();
+    var first = (comps.length &gt; 1 ? comps[1] : &apos;&apos;).trim();
+    if (last.length &gt; 0 &amp;&amp; first.length &gt; 0) { return last + &apos;,&apos; + first; }
+    return last.length &gt; 0 ? last : first;
+}
+
+function sexCodeOf(gender) {
+    // Dimension downloads carry no gender field (Table 1-12) - the map is
+    // kept for payload parity; DEFAULT &apos;&apos; travels as unknown.
+    return &apos;&apos;;
+}
+
+function sampleTypeCodeOf(sampleType) {
+    var s = String(sampleType == null ? &apos;&apos; : sampleType).trim().toLowerCase();
+    return CFG.SAMPLE_TYPE_CODE_MAP[s] || CFG.DEFAULT_SAMPLE_TYPE_CODE;
+}
+
+function priorityCodeOf(priority) {
+    var p = String(priority == null ? &apos;&apos; : priority).trim().toLowerCase();
+    return CFG.PRIORITY_CODE_MAP[p] || CFG.DEFAULT_PRIORITY_CODE;
+}
+
+// Dimension sample-type digit -&gt; readable text (Table 1-12 codes)
+function sampleTypeTextOf(code) {
+    var m = { &apos;1&apos;: &apos;Serum&apos;, &apos;2&apos;: &apos;Plasma&apos;, &apos;3&apos;: &apos;Urine&apos;, &apos;4&apos;: &apos;CSF&apos;, &apos;W&apos;: &apos;Whole Blood&apos; };
+    var c = String(code == null ? &apos;&apos; : code).trim().toUpperCase();
+    return m[c] || &apos;&apos;;
+}
+
+// Dimension priority digit -&gt; readable text (Table 1-12 codes)
+function priorityTextOf(code) {
+    var m = { &apos;0&apos;: &apos;Routine&apos;, &apos;1&apos;: &apos;STAT&apos;, &apos;2&apos;: &apos;ASAP&apos;, &apos;3&apos;: &apos;QC&apos;, &apos;4&apos;: &apos;XQC&apos; };
+    var c = String(code == null ? &apos;&apos; : code).trim();
+    return m[c] || &apos;&apos;;
+}
+
+// ------------------------------------------------------------------- parse
+var raw = String(connectorMessage.getRawData());
+var normalized = raw.replace(/\r\n/g, &apos;\r&apos;).replace(/\n/g, &apos;\r&apos;);
+var rawLines = normalized.split(&apos;\r&apos;);
+
+var segments = [];                 // [{name, fields}]
+var unknownSegments = 0;
+
+for (var li = 0; li &lt; rawLines.length; li++) {
+    var line = String(rawLines[li] == null ? &apos;&apos; : rawLines[li]);
+    // strip any residual control chars; KEEP the ER7 delimiters
+    line = line.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, &apos;&apos;).trim();
+    if (line.length === 0) { continue; }
+
+    var name = line.substring(0, 3).toUpperCase();
+    if (&apos;MSH,PID,OBR,OBX,NTE,QRD,MSA,ERR&apos;.indexOf(name) &lt; 0
+            || name.length !== 3) {
+        unknownSegments++;
+        continue;
+    }
+
+    var fields = line.split(&apos;|&apos;);
+    if (name === &apos;MSH&apos; &amp;&amp; fields.length &gt; 1) {
+        // splice the field separator itself: fields[n] == MSH-n afterwards
+        fields = [&apos;MSH&apos;, &apos;|&apos;].concat(fields.slice(1));
+    }
+    segments.push({ name: name, fields: fields });
+}
+
+// ------------------------------------------------------- mode detection
+var msgType = &apos;&apos;;
+var ctrlId = &apos;&apos;;
+var firstMsh = null;
+for (var mi = 0; mi &lt; segments.length; mi++) {
+    if (segments[mi].name === &apos;MSH&apos;) { firstMsh = segments[mi]; break; }
+}
+if (firstMsh != null) {
+    msgType = fld(firstMsh.fields, 9).trim().toUpperCase();
+    ctrlId = fld(firstMsh.fields, 10).trim();
+}
+
+var firstObr = null;
+for (var oi = 0; oi &lt; segments.length; oi++) {
+    if (segments[oi].name === &apos;OBR&apos;) { firstObr = segments[oi]; break; }
+}
+// Dimension QC = the C frame conversion: OBR-4.2 == &apos;CALIBRATION&apos;
+var isQc = (firstObr != null
+            &amp;&amp; comp(fld(firstObr.fields, 4), 2).trim().toUpperCase() === &apos;CALIBRATION&apos;);
+
+var hasQuery = false;              // QRY^A19 (I frame barcode query)
+var hasResults = false;            // ORU^R01 patient result (R frame)
+var isQcResults = false;           // ORU^R01 calibration (C frame)
+var hasDownloadAck = false;        // ACK^D01 (M-A / M-R acceptance)
+var isSelfAck = false;             // ACK^P01 / ACK^N01 plugin self-acks
+
+var query = { barcode: &apos;&apos;, qrdEcho: &apos;&apos; };
+var downloadAck = { status: &apos;&apos;, sampleId: &apos;&apos;, reason: &apos;&apos;, errText: &apos;&apos; };
+
+if (msgType.indexOf(&apos;QRY^A19&apos;) &gt;= 0) {
+    hasQuery = true;
+    for (var qi = 0; qi &lt; segments.length; qi++) {
+        if (segments[qi].name === &apos;PID&apos;) {
+            // the plugin puts the scanned barcode in PID-3.1 (and QRD-8)
+            query.barcode = comp(fld(segments[qi].fields, 3), 1).trim();
+            break;
+        }
+    }
+    for (var qi2 = 0; qi2 &lt; segments.length; qi2++) {
+        if (segments[qi2].name === &apos;QRD&apos;) {
+            query.qrdEcho = comp(fld(segments[qi2].fields, 8), 1).trim();
+            break;
+        }
+    }
+    if (query.barcode.length === 0 &amp;&amp; query.qrdEcho.length &gt; 0) {
+        query.barcode = query.qrdEcho;   // QRD-8 fallback
+    }
+} else if (msgType.indexOf(&apos;ORU^R01&apos;) &gt;= 0) {
+    hasResults = true;
+    isQcResults = isQc;
+} else if (msgType.indexOf(&apos;ACK^D01&apos;) &gt;= 0) {
+    hasDownloadAck = true;
+    for (var ai = 0; ai &lt; segments.length; ai++) {
+        if (segments[ai].name === &apos;MSA&apos;) {
+            downloadAck.status = fld(segments[ai].fields, 1).trim().toUpperCase();   // AA / AE
+            downloadAck.sampleId = fld(segments[ai].fields, 2).trim();
+            downloadAck.reason = fld(segments[ai].fields, 3).trim();
+            break;
+        }
+    }
+    for (var ai2 = 0; ai2 &lt; segments.length; ai2++) {
+        if (segments[ai2].name === &apos;ERR&apos;) {
+            downloadAck.errText = fld(segments[ai2].fields, 3).trim();
+            break;
+        }
+    }
+} else if (msgType.indexOf(&apos;ACK^P01&apos;) &gt;= 0 || msgType.indexOf(&apos;ACK^N01&apos;) &gt;= 0) {
+    isSelfAck = true;
+}
+
+var mode = &apos;NOISE&apos;;
+if (hasQuery)                     { mode = &apos;QUERY&apos;; }
+else if (hasResults &amp;&amp; isQcResults) { mode = &apos;QC_RESULTS&apos;; }
+else if (hasResults)              { mode = &apos;RESULTS&apos;; }
+else if (hasDownloadAck)          { mode = &apos;DOWNLOAD_ACK&apos;; }
+else if (isSelfAck)               { mode = &apos;PLUGIN_SELF_ACK&apos;; }
+
+// --------------------------------------- propagate config to the channel
+// STEP 2 runs in this scope and reads CFG directly; the destinations have
+// their own scopes, so the DB config travels through the channel map -
+// ONE edit point (the CFG block above).
+channelMap.put(&apos;mode&apos;, mode);
+channelMap.put(&apos;mirth_source&apos;, comp(fld(firstMsh != null ? firstMsh.fields : null, 3), 1).trim() || CFG.PEER_APP);
+channelMap.put(&apos;mirth_type&apos;, msgType);
+channelMap.put(&apos;hasQuery&apos;, String(hasQuery));
+channelMap.put(&apos;hasResults&apos;, String(hasResults));
+channelMap.put(&apos;isQc&apos;, String(isQcResults));
+channelMap.put(&apos;hasDownloadAck&apos;, String(hasDownloadAck));
+channelMap.put(&apos;msgType&apos;, msgType);
+channelMap.put(&apos;mshCtrlId&apos;, ctrlId);
+channelMap.put(&apos;deviceModel&apos;, CFG.DEVICE_MODEL);
+channelMap.put(&apos;segmentCount&apos;, segments.length);
+channelMap.put(&apos;unknownSegmentCount&apos;, unknownSegments);
+channelMap.put(&apos;queryJson&apos;, JSON.stringify(query));
+channelMap.put(&apos;downloadAckJson&apos;, JSON.stringify(downloadAck));
+channelMap.put(&apos;familyVariantsJson&apos;, JSON.stringify(FAMILY_VARIANTS));
+channelMap.put(&apos;headerTimestamp&apos;, hl7Timestamp());
+channelMap.put(&apos;rawMessage&apos;, raw);
+channelMap.put(&apos;cfgDbFlavor&apos;, CFG.DB_FLAVOR);
+channelMap.put(&apos;cfgDbDriver&apos;, CFG.DB_DRIVER);
+channelMap.put(&apos;cfgDbUrl&apos;, CFG.DB_URL);
+channelMap.put(&apos;cfgDbUser&apos;, CFG.DB_USER);
+channelMap.put(&apos;cfgDbPass&apos;, CFG.DB_PASS);
+channelMap.put(&apos;machineDirectional&apos;, MACHINE_DIR);
+channelMap.put(&apos;serveOrders&apos;, String(SERVE_ORDERS));
+channelMap.put(&apos;registryKey&apos;, CFG.REGISTRY_KEY);
+channelMap.put(&apos;sampleTypeText&apos;, isQcResults ? &apos;&apos; : (function () {
+    // last-resort specimen text lives on the NTE SAMPLE_TYPE row (STEP 3
+    // re-reads it per group); here only for the log
+    for (var nI = 0; nI &lt; segments.length; nI++) {
+        if (segments[nI].name === &apos;NTE&apos;
+                &amp;&amp; fld(segments[nI].fields, 3).trim().toUpperCase() === &apos;SAMPLE_TYPE&apos;) {
+            return fld(segments[nI].fields, 4).trim();
+        }
+    }
+    return &apos;&apos;;
+})());
+
+logger.info(&apos;[DimensionEXL] parsed &apos; + segments.length + &apos; segment(s); type=&apos; + msgType
+    + &apos;; mode=&apos; + mode + (mode === &apos;QUERY&apos;
+        ? &apos;; query barcode=&apos; + query.barcode + &apos; (QRD echo &apos; + query.qrdEcho + &apos;)&apos;
+        : (hasResults ? &apos;; QC=&apos; + isQcResults + &apos; ctrl=&apos; + ctrlId
+           : (hasDownloadAck ? &apos;; MSA=&apos; + downloadAck.status + &apos; sample=&apos; + downloadAck.sampleId
+              + (downloadAck.reason.length &gt; 0 ? &apos; reason=&apos; + downloadAck.reason : &apos;&apos;) : &apos;&apos;)))
+    + &apos;; directional=&apos; + MACHINE_DIR + &apos; serve_orders=&apos; + SERVE_ORDERS
+    + &apos; registryKey=&apos; + CFG.REGISTRY_KEY);
+if (unknownSegments &gt; 0) {
+    logger.warn(&apos;[DimensionEXL] &apos; + unknownSegments + &apos; unknown segment(s) skipped&apos;);
+}
+if (isSelfAck) {
+    logger.info(&apos;[DimensionEXL] &apos; + msgType + &apos; plugin self-ack received - &apos;
+        + &apos;poll acceptance is handled inside the transmission mode (logged only)&apos;);
+}
+</script>
+        </com.mirth.connect.plugins.javascriptstep.JavaScriptStep>
+        <com.mirth.connect.plugins.javascriptstep.JavaScriptStep version="4.5.2">
+          <name>STEP 2 - QRY -&gt; DimensionOrderRegistry + M-A/M-R confirm (Bidirectional)</name>
+          <sequenceNumber>1</sequenceNumber>
+          <enabled>true</enabled>
+          <script>// ==========================================================================
+// DimensionEXL-hl7 - STEP 2: order download via DimensionOrderRegistry
+// (v2.0 - GENERIC SUFFIX round: a no-suffix tube pushes the bare rows PLUS
+//  every row stored under a taught variant barcode - the WHOLE family; a
+//  mapped-suffix tube isolates its variant; the download gate skips codes
+//  with no MACHINE_CONFIG application)
+// ==========================================================================
+// This is THE structural difference from the MaglumiX8/ErbaXL channels:
+// the plugin owns the wire, so the channel does NOT build an HL7 answer.
+// The bidirectional flow (PN D00396 + bitdreamit-dimension v2.2.0):
+//
+//   1. the operator scans the tube -&gt; the instrument sends I &lt;barcode&gt;
+//      (converted by the plugin to QRY^A19, barcode in PID-3.1 / QRD-8);
+//   2. THIS step reads lis_cache.lis_worklists for the barcode candidates,
+//      applies the serve cascade + download gate, and pushes the order
+//      INTO DimensionOrderRegistry.pushOrder(key, sampleId, patient,
+//      type, priority, tests) - the JVM-wide queue the plugin polls;
+//   3. the plugin answers the instrument&apos;s NEXT poll with the D frame
+//      (ADD sample request). Post-download the instrument&apos;s poll cycle
+//      is 1 s (manual p.1-24), so the answer goes out within seconds;
+//   4. the instrument stores the order -&gt; M-A (converted ACK^D01 /
+//      MSA|AA). THIS step calls confirmLastDownload and flips the served
+//      worklist rows to &apos;processing&apos; (awaiting results);
+//      M-R (MSA|AE|&lt;id&gt;|&lt;reason&gt; + ERR text) -&gt; rejectLastDownload: the
+//      registry order is requeued, the rows stay pending, the reason is
+//      logged loudly (usually an unmapped test name = fix the LIS order).
+//
+// Why a registry instead of an inline SQL answer: the instrument&apos;s ACK
+// budget is 1000 ms and the poll dialogue is fixed-length - a live SQL
+// query inside that window cannot be guaranteed; the pre-push design
+// (feeder channel / this step) keeps the wire timing unbreakable. This
+// is the same architecture as dimension_order_feeder.js (status=&apos;NEW&apos;
+// scan), reached here ALSO from the analyzer&apos;s own query.
+//
+// The status is NOT changed at push time: the rows are completed by the
+// &apos;lis_cache DB Writer&apos; destination when the ORU^R01 result arrives.
+// ==========================================================================
+
+// The registry handle. In Mirth this resolves through the plugin&apos;s server
+// jar; the offline harness injects a stub with the same 4 methods.
+var Reg = Packages.com.bitdreamit.connect.plugins.transmission.dimension.server
+              .DimensionOrderRegistry;
+
+// ------------------------------- 1. QUERY: push served rows into the registry
+if (String(channelMap.get(&apos;hasQuery&apos;)) === &apos;true&apos;) {
+
+    var serveOrders = String(channelMap.get(&apos;serveOrders&apos;)) === &apos;true&apos;;
+    if (!serveOrders) {
+        // serve_orders=false: never download orders. The plugin answers the
+        // instrument&apos;s poll with N (No Request) on its own - nothing to do.
+        logger.info(&apos;[DimensionEXL] QRY received but serve_orders=false - &apos;
+            + &apos;no registry push, the plugin answers N (analyzer keeps manual entry)&apos;);
+        channelMap.put(&apos;queryServed&apos;, 0);
+        channelMap.put(&apos;registryPushed&apos;, &apos;false&apos;);
+    } else {
+
+    var q = JSON.parse(String(channelMap.get(&apos;queryJson&apos;)));
+    var bcQuery = validBarcode(q.barcode);
+    var dbConn = null;
+
+    try {
+        if (bcQuery.length === 0) {
+            logger.warn(&apos;[DimensionEXL] QRY without a usable barcode (raw &apos;
+                + q.barcode + &apos;) - no registry push; the plugin answers N&apos;);
+            channelMap.put(&apos;queryServed&apos;, 0);
+            channelMap.put(&apos;registryPushed&apos;, &apos;false&apos;);
+        } else {
+            var _drv = java.lang.Class.forName(String(CFG.DB_DRIVER)).getDeclaredConstructor().newInstance();
+            var _props = new java.util.Properties();
+            _props.setProperty(&apos;user&apos;, String(CFG.DB_USER));
+            _props.setProperty(&apos;password&apos;, String(CFG.DB_PASS));
+            dbConn = _drv.connect(String(CFG.DB_URL), _props);
+            if (dbConn == null) {
+                throw &apos;JDBC driver &apos; + CFG.DB_DRIVER + &apos; rejected URL &apos; + CFG.DB_URL;
+            }
+
+            // GENERIC SUFFIX round: the lookup candidates gain the taught
+            // variant barcodes of a NO-SUFFIX tube (2612190016-F/-R/-1H/-2H)
+            // - the no-suffix tube targets the WHOLE family, so rows stored
+            // under variant barcodes are fetched too (rule base+variants).
+            var bcInfo = parseTubeBarcode(bcQuery);
+            var candidates = barcodeCandidatesFor(bcInfo);
+            var ph = [];
+            for (var phI = 0; phI &lt; candidates.length; phI++) { ph.push(&apos;?&apos;); }
+
+            var sql = &apos;SELECT barcode, patient_id, patient_name, sample_type,&apos;
+                    + &apos; priority, test_code&apos;
+                    + &apos; FROM lis_cache.lis_worklists WHERE barcode IN (&apos; + ph.join(&apos;,&apos;) + &apos;)&apos;
+                    + &quot; AND status IN (&apos;pending&apos;,&apos;processing&apos;)&quot;;
+            if (CFG.MATCH_DEVICE_MODEL) { sql += &apos; AND device_model = ?&apos;; }
+            sql += &apos; ORDER BY created_at ASC&apos;;
+
+            var ps = dbConn.prepareStatement(sql);
+            for (var ci = 0; ci &lt; candidates.length; ci++) { ps.setString(ci + 1, candidates[ci]); }
+            if (CFG.MATCH_DEVICE_MODEL) { ps.setString(candidates.length + 1, String(CFG.DEVICE_MODEL)); }
+            var rs = ps.executeQuery();
+
+            var rowsHere = [];
+            while (rs.next()) {
+                rowsHere.push({
+                    barcode:     rs.getString(&apos;barcode&apos;),
+                    patientId:   rs.getString(&apos;patient_id&apos;),
+                    patientName: rs.getString(&apos;patient_name&apos;),
+                    sampleType:  rs.getString(&apos;sample_type&apos;),
+                    priority:    rs.getString(&apos;priority&apos;),
+                    testCode:    rs.getString(&apos;test_code&apos;)
+                });
+            }
+            rs.close();
+            ps.close();
+
+            if (rowsHere.length === 0) {
+                logger.info(&apos;[DimensionEXL] QRY &apos; + bcQuery + &apos;: no pending &apos;
+                    + &apos;worklist row (rule=no-match; device_model=&apos; + CFG.DEVICE_MODEL
+                    + &apos;) - no registry push; the plugin answers N, analyzer &apos;
+                    + &apos;keeps manual entry&apos;);
+                channelMap.put(&apos;queryServed&apos;, 0);
+                channelMap.put(&apos;registryPushed&apos;, &apos;false&apos;);
+                channelMap.put(&apos;serveRule&apos;, &apos;no-match&apos;);
+            } else {
+                // GENERIC SUFFIX serve cascade (ErbaXL v15 parity):
+                //   mapped-suffix tube (2612190016-1H) -&gt; ONLY the variant it
+                //       names (+ other families; sibling variants never),
+                //       rule &apos;exact&apos; / &apos;base+suffix&apos;
+                //   no-suffix tube (2612190016) -&gt; the WHOLE family: bare
+                //       rows PLUS every taught variant-barcode row, rule
+                //       &apos;base+variants&apos;
+                //   unmapped suffix (-X) -&gt; stripped, served like the bare
+                //       base, rule &apos;suffix-unmapped-base&apos;
+                var sel = selectServeRows(rowsHere, bcInfo);
+                var servedRows = [];
+                var gateSkipped = [];
+                if (sel.rows.length &gt; 0) {
+                    // download gate: a worklist code that resolves to NO
+                    // MACHINE_CONFIG component, or to a computed-only row
+                    // (channel null), is skipped with a warning - the
+                    // instrument never receives a test name it has no
+                    // application for (that would come back as M-R reason 5).
+                    for (var gr = 0; gr &lt; sel.rows.length; gr++) {
+                        var gtc = String(sel.rows[gr].testCode == null ? &apos;&apos;
+                                    : sel.rows[gr].testCode).trim().toUpperCase();
+                        var gComp = componentForTestCode(gtc);
+                        if (gComp == null) { gateSkipped.push(gtc + &apos; (unknown code)&apos;); continue; }
+                        if (gComp.channel === null) { gateSkipped.push(gtc + &apos; (computed-only)&apos;); continue; }
+                        servedRows.push(sel.rows[gr]);
+                    }
+                    if (gateSkipped.length &gt; 0) {
+                        logger.warn(&apos;[DimensionEXL] QRY &apos; + bcQuery
+                            + &apos;: worklist code(s) &apos; + gateSkipped.join(&apos;, &apos;)
+                            + &apos; not downloadable (no MACHINE_CONFIG application / &apos;
+                            + &apos;computed-only) - skipped with the rest pushed&apos;);
+                    }
+                }
+
+                if (sel.rows.length === 0 || servedRows.length === 0) {
+                    logger.info(&apos;[DimensionEXL] QRY &apos; + bcQuery + &apos;: nothing pushed &apos;
+                        + &apos;(rule=&apos; + sel.rule + &apos;; device_model=&apos; + CFG.DEVICE_MODEL
+                        + &apos;) - the plugin answers N, analyzer keeps manual entry&apos;);
+                    channelMap.put(&apos;queryServed&apos;, 0);
+                    channelMap.put(&apos;registryPushed&apos;, &apos;false&apos;);
+                    channelMap.put(&apos;serveRule&apos;, sel.rule);
+                } else {
+                    // ---- build + push the registry order ----
+                    // Instrument fields (Table 1-12 limits): sample id 12,
+                    // patient 27. Tests = the INSTRUMENT spellings of the
+                    // served codes (component.code, uppercase, deduped).
+                    var patientName = &apos;&apos;;
+                    var typeCode = CFG.DEFAULT_SAMPLE_TYPE_CODE;
+                    var priorityCode = CFG.DEFAULT_PRIORITY_CODE;
+                    var instrumentTests = [];
+                    var instrumentTestUpper = [];
+                    for (var r = 0; r &lt; servedRows.length; r++) {
+                        var row = servedRows[r];
+                        if (patientName.length === 0) {
+                            patientName = String(row.patientName == null ? &apos;&apos; : row.patientName);
+                            if (patientName.length &gt; CFG.MAX_PATIENT_LENGTH) {
+                                patientName = patientName.substring(0, CFG.MAX_PATIENT_LENGTH);
+                            }
+                            typeCode = sampleTypeCodeOf(row.sampleType);
+                            priorityCode = priorityCodeOf(row.priority);
+                        }
+                        var tcRaw = String(row.testCode == null ? &apos;&apos; : row.testCode).trim();
+                        var comp0 = componentForTestCode(tcRaw.toUpperCase());
+                        var instName = comp0 != null
+                            ? String(comp0.code).toUpperCase()
+                            : tcRaw.toUpperCase();
+                        if (instName.length &gt; 0 &amp;&amp; instrumentTestUpper.indexOf(instName) &lt; 0) {
+                            instrumentTestUpper.push(instName);
+                            instrumentTests.push(instName);
+                        }
+                    }
+
+                    if (instrumentTests.length === 0) {
+                        logger.warn(&apos;[DimensionEXL] QRY &apos; + bcQuery + &apos;: rows found &apos;
+                            + &apos;but no instrument-mapped test left after the gate - &apos;
+                            + &apos;no registry push&apos;);
+                        channelMap.put(&apos;queryServed&apos;, 0);
+                        channelMap.put(&apos;registryPushed&apos;, &apos;false&apos;);
+                        channelMap.put(&apos;serveRule&apos;, sel.rule);
+                    } else {
+                        // the registry keys the order by the SAMPLE ID the
+                        // instrument reports back on M-A and the R frame -
+                        // the FULL tube barcode (base + suffix) so the result
+                        // files under the exact tube. Length guard: the
+                        // Sample # field is 12 chars - longer barcodes are
+                        // truncated with a loud warning (M-R reason 5 risk).
+                        var sampleId = bcInfo.full;
+                        if (sampleId.length &gt; CFG.MAX_SAMPLE_ID_LENGTH) {
+                            logger.warn(&apos;[DimensionEXL] QRY &apos; + bcQuery + &apos;: sample id &apos;
+                                + sampleId.length + &apos; chars exceeds the PN D00396 &apos;
+                                + &apos;Sample # limit of &apos; + CFG.MAX_SAMPLE_ID_LENGTH
+                                + &apos; - truncating to &apos; + sampleId.substring(0, CFG.MAX_SAMPLE_ID_LENGTH));
+                            sampleId = sampleId.substring(0, CFG.MAX_SAMPLE_ID_LENGTH);
+                        }
+                        var order = Reg.pushOrder(String(CFG.REGISTRY_KEY), sampleId,
+                            patientName, typeCode, priorityCode, instrumentTests.join(&apos;,&apos;));
+
+                        channelMap.put(&apos;queryServed&apos;, instrumentTests.length);
+                        channelMap.put(&apos;registryPushed&apos;, &apos;true&apos;);
+                        channelMap.put(&apos;serveRule&apos;, sel.rule);
+                        channelMap.put(&apos;servedTests&apos;, instrumentTests.join(&apos;,&apos;));
+                        channelMap.put(&apos;servedPatient&apos;, patientName);
+                        channelMap.put(&apos;servedTypeCode&apos;, typeCode);
+                        channelMap.put(&apos;servedPriorityCode&apos;, priorityCode);
+                        channelMap.put(&apos;servedSampleId&apos;, sampleId);
+                        logger.info(&apos;[DimensionEXL] QRY &apos; + bcQuery + &apos;: pushed order &apos;
+                            + sampleId + &apos; tests [&apos; + instrumentTests.join(&apos;,&apos;)
+                            + &apos;] rule=&apos; + sel.rule + &apos;; prio=&apos; + priorityCode
+                            + &apos; type=&apos; + typeCode + &apos; patient=&apos; + patientName
+                            + &apos; -&gt; registry key &apos; + CFG.REGISTRY_KEY
+                            + &apos; (the plugin serves it on the instrument\&apos;s next poll)&apos;);
+                    }
+                }
+            }
+        }
+    } catch (dbErr) {
+        // anti-hang: no registry push on DB failure - the plugin answers N
+        channelMap.put(&apos;queryServed&apos;, 0);
+        channelMap.put(&apos;registryPushed&apos;, &apos;false&apos;);
+        logger.error(&apos;[DimensionEXL] DB error reading worklists for the query, &apos;
+            + &apos;no order pushed (plugin answers N): &apos;
+            + (dbErr.message ? dbErr.message : dbErr));
+    } finally {
+        if (dbConn != null) { try { dbConn.close(); } catch (closeErr) { } }
+    }
+
+    } // serveOrders
+}
+
+// ------------------- 2. DOWNLOAD_ACK: confirm / reject the registry order
+if (String(channelMap.get(&apos;hasDownloadAck&apos;)) === &apos;true&apos;) {
+
+    var ack = JSON.parse(String(channelMap.get(&apos;downloadAckJson&apos;)));
+    var key = String(CFG.REGISTRY_KEY);
+
+    if (ack.status === &apos;AA&apos;) {
+        // instrument ACCEPTED the download (M-A, Table 1-16) - confirm the
+        // in-flight registry order and flip the served rows to &apos;processing&apos;
+        // (awaiting the result; the Writer completes them).
+        try { Reg.confirmLastDownload(key); } catch (regErr) {
+            logger.warn(&apos;[DimensionEXL] registry confirm failed (order may have &apos;
+                + &apos;been pushed by the feeder): &apos; + (regErr.message ? regErr.message : regErr));
+        }
+        channelMap.put(&apos;downloadAccepted&apos;, ack.sampleId);
+        var dbConn2 = null;
+        try {
+            var _drv2 = java.lang.Class.forName(String(CFG.DB_DRIVER)).getDeclaredConstructor().newInstance();
+            var _props2 = new java.util.Properties();
+            _props2.setProperty(&apos;user&apos;, String(CFG.DB_USER));
+            _props2.setProperty(&apos;password&apos;, String(CFG.DB_PASS));
+            dbConn2 = _drv2.connect(String(CFG.DB_URL), _props2);
+            if (dbConn2 == null) {
+                throw &apos;JDBC driver &apos; + CFG.DB_DRIVER + &apos; rejected URL &apos; + CFG.DB_URL;
+            }
+            var psUpd = dbConn2.prepareStatement(
+                &apos;UPDATE lis_cache.lis_worklists SET status = ?&apos;
+                + &apos; WHERE device_model = ? AND barcode IN (?, ?)&apos;
+                + &quot; AND status IN (&apos;pending&apos;,&apos;processing&apos;)&quot;);
+            psUpd.setString(1, &apos;processing&apos;);
+            psUpd.setString(2, String(CFG.DEVICE_MODEL));
+            var bcA = parseTubeBarcode(validBarcode(ack.sampleId));
+            psUpd.setString(3, bcA.full);
+            psUpd.setString(4, bcA.base);
+            var nUpd = psUpd.executeUpdate();
+            psUpd.close();
+            logger.info(&apos;[DimensionEXL] M-A accepted &apos; + ack.sampleId
+                + &apos; - registry confirmed, &apos; + nUpd + &apos; worklist row(s) -&gt; processing&apos;);
+        } catch (dbErr2) {
+            logger.error(&apos;[DimensionEXL] M-A DB update failed (registry state is &apos;
+                + &apos;already correct, rows stay pending): &apos;
+                + (dbErr2.message ? dbErr2.message : dbErr2));
+        } finally {
+            if (dbConn2 != null) { try { dbConn2.close(); } catch (closeErr2) { } }
+        }
+    } else if (ack.status === &apos;AE&apos;) {
+        // instrument REJECTED the download (M-R, Table 1-17) - the registry
+        // order goes back to the queue (retry on a later poll after the LIS
+        // fixes the order); the worklist rows stay pending.
+        var why = (ack.errText.length &gt; 0 ? ack.errText
+                  : (ack.reason.length &gt; 0 ? &apos;Reason &apos; + ack.reason : &apos;unknown&apos;));
+        try { Reg.rejectLastDownload(key, ack.reason); } catch (regErr2) {
+            logger.warn(&apos;[DimensionEXL] registry reject failed: &apos;
+                + (regErr2.message ? regErr2.message : regErr2));
+        }
+        channelMap.put(&apos;downloadRejected&apos;, ack.sampleId);
+        channelMap.put(&apos;downloadRejectReason&apos;, ack.reason);
+        logger.warn(&apos;[DimensionEXL] M-R rejected &apos; + ack.sampleId + &apos; (&apos; + why
+            + &apos;) - order requeued for retry; worklist rows stay pending; &apos;
+            + &apos;typical cause: a test name the instrument has no application &apos;
+            + &apos;for - fix the LIS order (uppercase instrument mnemonics)&apos;);
+    } else {
+        logger.info(&apos;[DimensionEXL] ACK^D01 with MSA-1 &apos; + ack.status
+            + &apos; - logged only&apos;);
+    }
+}
+</script>
+        </com.mirth.connect.plugins.javascriptstep.JavaScriptStep>
+        <com.mirth.connect.plugins.javascriptstep.JavaScriptStep version="4.5.2">
+          <name>STEP 3 - ORU^R01 Result Upload -&gt; Mapping Engine -&gt; Laravel Payload</name>
+          <sequenceNumber>2</sequenceNumber>
+          <enabled>true</enabled>
+          <script>// ==========================================================================
+// DimensionEXL-hl7 - STEP 3: map ORU^R01 results through MACHINE_CONFIG
+// (v2.0 - GENERIC SUFFIX round on the v4 TARGETS pattern: a bare family
+//  code on a no-suffix tube FANS OUT to every variant component of the
+//  family - one row per variant, each with its OWN code + unit conversion
+//  + targets; a bare code on a SUFFIXED tube is remapped to the variant
+//  the tube names (siblings never); one payload row per MACHINE_CONFIG
+//  target, each row carrying test_id + component_id)
+// ==========================================================================
+// Runs when STEP 1 detected hasResults (ORU^R01 converted from the R / C
+// frame by the plugin - exact shapes of DimensionHL7Translator):
+//
+// patient result (R frame -&gt; ORU^R01):
+//     MSH|^~\&amp;|DimensionEXL|Dimension|LIS|LIS|20251111||ORU^R01|DIM152...|P|2.5.1
+//     PID|||Doe,John|||
+//     OBR|1|||152^DIMENSIONSAMPLE||||||||||||||||||||20251111102919
+//     OBX|1|NM|ALTI^^LN:ALTI|1|72|U/L|||||F|||20251111
+//     OBX|2|NM|CRE2^^LN:CRE2|2|0.59|mg/dL|||||F|||20251111
+//     NTE|||Error 3: Assay Out Of Range/Diluted      (on error rows)
+//     NTE|||SAMPLE_TYPE|Serum
+//     NTE|||PRIORITY|Routine
+//
+// calibration (C frame -&gt; ORU^R01, OBR-4.2 = CALIBRATION):
+//     MSH|...||ORU^R01|DIMCALGLU...|P|2.5.1
+//     PID||||||
+//     OBR|1|||GLU^CALIBRATION||||||||||||||||||||20251111103000
+//     OBX|1|ST|LOT^^LN:LOT|1|65318|||||F|||20251111
+//     OBX|2|ST|UNITS^^LN:UNITS|2|mg/dL|||||F|||20251111
+//     ...
+//
+// HL7 datatype -&gt; payload mapping: OBX-3.1 code (ST), OBX-5.1 value
+// (quantitative NM or qualitative ST - a non-numeric value is kept as a
+// raw-string row with numeric:false - zero data loss, ErbaXL audit C2a
+// parity), OBX-6 unit, OBX-11 status F, OBX-14 analysis date. The
+// BARCODE is OBR-4.1 (the Sample # the LIS matches on) - NOT PID-3
+// (PID-3 carries the patient id &apos;Doe,John&apos; or is empty).
+//
+// GROUPS: the OBR segment starts the specimen group; OBX/NTE after it
+// attach to it (the plugin emits ONE OBR per message - groups exist so a
+// stray multi-OBR message still splits per specimen). A group with NO
+// usable specimen id is quarantined under &apos;NOBC-&lt;ts&gt;&apos; (audit C2b parity).
+//
+// QC (OBR-4.2 = CALIBRATION): stored under the QC composite barcode
+// &lt;test&gt;^&lt;lot&gt;^CAL built from the OBR-4.1 test and the OBX LOT value -
+// only non-empty parts join (MaglumiX8 name^lot^qcid parity). Worklist
+// linking never matches QC barcodes.
+//
+// The payload shape matches the ErbaXL / MaglumiX8 channels EXACTLY
+// (machine_id, api_key, directional, sample_type, barcode, barcode_base,
+// barcode_suffix, device_model, date, results[] with per-row test_id +
+// component_id, one row per MACHINE_CONFIG target - variant rows carry
+// the variant spelling &apos;GLU-F&apos;) plus the DIMENSION additions &apos;specimen&apos;
+// (sample type / priority / analysis time / instrument - Laravel ignores
+// unknown keys; documented in the LOGIC doc). lis_sync_push POSTs it
+// unchanged. The plugin has ALREADY accepted the result on the wire
+// (Result Acceptance M-A) - no application reply exists at this layer.
+// ==========================================================================
+
+if (String(channelMap.get(&apos;hasResults&apos;)) === &apos;true&apos;) {
+
+    // -------------------------------------------------- derived helpers
+    function computeDerived(formula, ctx) {
+        var rawMap = (ctx &amp;&amp; ctx.rawValues) ? ctx.rawValues : {};
+        var metaMap = (ctx &amp;&amp; ctx.rawMeta) ? ctx.rawMeta : {};
+        // v4: resolve formula input codes through MACHINE_CONFIG component
+        // NAMES first, falling back to the classic ErbaXL codes.
+        function codeByName(name, fallback) {
+            var comps = (typeof MACHINE_CONFIG !== &apos;undefined&apos;
+                         &amp;&amp; MACHINE_CONFIG.components) || [];
+            for (var i = 0; i &lt; comps.length; i++) {
+                if (comps[i] &amp;&amp; comps[i].code
+                        &amp;&amp; String(comps[i].name || &apos;&apos;).toLowerCase()
+                           === String(name).toLowerCase()) {
+                    return String(comps[i].code).toUpperCase();
+                }
+            }
+            return fallback;
+        }
+        if (formula === &apos;BII_FROM_BIT_BID&apos;) {
+            var bitC = codeByName(&apos;S. Bilirubin (Total)&apos;, &apos;BIT&apos;);
+            var bidC = codeByName(&apos;Serum Bilirubin (Direct)&apos;, &apos;BID&apos;);
+            if (rawMap[bitC] === undefined || rawMap[bidC] === undefined) { return undefined; }
+            if (rawMap[bitC] &lt; rawMap[bidC]) { return undefined; }   // v11 M2
+            return rawMap[bitC] - rawMap[bidC];
+        }
+        if (formula === &apos;LDLC_FRIEDEWALD&apos;) {
+            var cholC = codeByName(&apos;Total Cholesterol&apos;, &apos;CHOL&apos;);
+            var hdlC = codeByName(&apos;HDL Cholesterol&apos;, &apos;HDLC&apos;);
+            var tgC = codeByName(&apos;Triglyceride&apos;, &apos;TG&apos;);
+            if (rawMap[cholC] === undefined || rawMap[hdlC] === undefined
+                    || rawMap[tgC] === undefined) { return undefined; }
+            var isMgdl = function (m) {
+                var u = String((m &amp;&amp; m.unit) || &apos;&apos;).toLowerCase();
+                return (u === &apos;&apos; || u === &apos;mg/dl&apos;);
+            };
+            if (!isMgdl(metaMap[cholC]) || !isMgdl(metaMap[hdlC]) || !isMgdl(metaMap[tgC])) { return undefined; }
+            if (rawMap[tgC] &gt;= 400) { return undefined; }            // v11 M2
+            return rawMap[cholC] - rawMap[hdlC] - (rawMap[tgC] / 5);
+        }
+        return undefined;
+    }
+
+    function applyFunctions(value, functions, ctx) {
+        if (value === undefined || value === null) { return undefined; }
+        var result = value;
+        var fns = (functions == null) ? [] : functions;
+        for (var i = 0; i &lt; fns.length; i++) {
+            var fn = fns[i];
+            if (!fn || !fn.name) { continue; }
+            var params = fn.params || {};
+            if (fn.name === &apos;unit_convert&apos; || fn.name === &apos;convert_unit&apos;) {
+                if (typeof result !== &apos;number&apos;) { continue; }
+                var rep = String((ctx &amp;&amp; ctx.reportedUnit) || &apos;&apos;).toLowerCase();
+                var toU = String(params.to == null ? &apos;&apos; : params.to).toLowerCase();
+                var fromU = String(params.from == null ? &apos;&apos; : params.from).toLowerCase();
+                if (toU !== &apos;&apos; &amp;&amp; rep === toU) { continue; }
+                if (fromU !== &apos;&apos; &amp;&amp; rep !== &apos;&apos; &amp;&amp; rep !== fromU) { continue; }
+                var factor = (params.factor === undefined) ? 1 : params.factor;
+                result = result * factor;
+            } else if (fn.name === &apos;round&apos;) {
+                if (typeof result !== &apos;number&apos;) { continue; }
+                var dec = (params.decimal === undefined) ? 0 : params.decimal;
+                result = result.toFixed(dec);
+            } else if (fn.name === &apos;format&apos;) {
+                if (params.type === &apos;comma&apos;) {
+                    var s = String(result);
+                    var dot = s.indexOf(&apos;.&apos;);
+                    var intPart = (dot &gt;= 0) ? s.substring(0, dot) : s;
+                    var decPart = (dot &gt;= 0) ? s.substring(dot + 1) : &apos;&apos;;
+                    intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, &apos;,&apos;);
+                    result = (dot &gt;= 0) ? intPart + &apos;.&apos; + decPart : intPart;
+                }
+            } else if (fn.name === &apos;computed&apos;) {
+                var derived = computeDerived(params.formula, ctx);
+                if (derived !== undefined) { result = derived; }
+            }
+        }
+        return result;
+    }
+
+    // ------------------------------------------------ 1. patient (PID)
+    var patientId = &apos;&apos;;
+    var patientName = &apos;&apos;;
+    for (var pi = 0; pi &lt; segments.length; pi++) {
+        if (segments[pi].name === &apos;PID&apos;) {
+            patientId = hl7ToDbName(fld(segments[pi].fields, 3));   // &apos;Doe,John&apos; style
+            patientName = hl7ToDbName(fld(segments[pi].fields, 5));
+            if (patientName.length === 0 &amp;&amp; patientId.length &gt; 0) {
+                patientName = patientId;   // the plugin puts the patient text in PID-3
+            }
+            break;
+        }
+    }
+
+    // -------------------- 2. split the message into specimen groups ----
+    // OBR starts a group; OBX/NTE attach to the current one.
+    var groups = [];
+    var curGroup = null;
+    for (var gi = 0; gi &lt; segments.length; gi++) {
+        var grec = segments[gi];
+        if (grec.name === &apos;OBR&apos;) {
+            curGroup = { obr: grec.fields, recs: [] };
+            groups.push(curGroup);
+        } else if (grec.name === &apos;OBX&apos; || grec.name === &apos;NTE&apos;) {
+            if (curGroup == null) {
+                curGroup = { obr: null, recs: [] };
+                groups.push(curGroup);
+            }
+            curGroup.recs.push(grec);
+        }
+        // MSH/PID/MSA/ERR/QRD do not belong to any specimen group
+    }
+
+    // per-group pipeline -&gt; payload (null when the group yielded no rows)
+    function buildGroupPayload(grp, groupIdx) {
+        // ---- barcode: OBR-4.1 (the Sample #), QC composite on CALIBRATION
+        var barcode = &apos;&apos;;
+        var qcTest = &apos;&apos;;
+        var qcLot = &apos;&apos;;
+        var isQcGroup = false;
+        var analysisTime = &apos;&apos;;
+        if (grp.obr != null) {
+            var obr4 = fld(grp.obr, 4);
+            qcTest = comp(obr4, 1).trim();
+            isQcGroup = comp(obr4, 2).trim().toUpperCase() === &apos;CALIBRATION&apos;;
+            analysisTime = dbDateString(fld(grp.obr, 22));
+        }
+        if (grp.obr != null &amp;&amp; !isQcGroup) {
+            barcode = validBarcode(qcTest);
+        }
+        if (barcode.length === 0) {
+            if (isQcGroup) {
+                // QC composite: &lt;test&gt;^&lt;lot&gt;^CAL - the lot comes from the
+                // OBX LOT row (parsed below); build after the recs loop.
+                barcode = &apos;&apos;;
+            } else {
+                barcode = &apos;NOBC-&apos; + String(channelMap.get(&apos;headerTimestamp&apos;))
+                        + (patientId.length &gt; 0 ? &apos;-&apos; + patientId : &apos;&apos;)
+                        + (groups.length &gt; 1 ? &apos;-g&apos; + (groupIdx + 1) : &apos;&apos;);
+                logger.warn(&apos;[DimensionEXL] RESULT group &apos; + (groupIdx + 1)
+                    + &apos; without a usable specimen id - stored under quarantine &apos;
+                    + &apos;barcode &apos; + barcode);
+            }
+        }
+
+        // parse the tube barcode for the GENERIC SUFFIX round (v1). QC
+        // composites and NOBC- quarantine barcodes carry no taught suffix
+        // and stay variant-blind.
+        var bcInfo = null;   // set below once the barcode is final
+
+        // ----------------------------------- 3. parse OBX/NTE -&gt; raw maps
+        var rawValues = {};      // code -&gt; number
+        var rawStrings = {};     // code -&gt; original string (may be non-numeric)
+        var rawMeta = {};        // code -&gt; { unit, ref, flags, status, completed }
+        var comments = [];       // error-row texts of this specimen
+        var sampleTypeText = &apos;&apos;;
+        var priorityText = &apos;&apos;;
+        var resultDate = null;
+
+        for (var ri = 0; ri &lt; grp.recs.length; ri++) {
+            var rec = grp.recs[ri];
+            if (rec.name === &apos;NTE&apos;) {
+                var nte3 = fld(rec.fields, 3).trim();
+                var nte4 = fld(rec.fields, 4).trim();
+                if (nte3.toUpperCase() === &apos;SAMPLE_TYPE&apos;) {
+                    sampleTypeText = nte4;
+                } else if (nte3.toUpperCase() === &apos;PRIORITY&apos;) {
+                    priorityText = nte4;
+                } else if (nte3.length &gt; 0) {
+                    // error row: &apos;Error 3: Assay Out Of Range/Diluted&apos;
+                    comments.push(nte3);
+                }
+                continue;
+            }
+            if (rec.name !== &apos;OBX&apos;) { continue; }
+
+            var code = comp(fld(rec.fields, 3), 1).trim().toUpperCase();
+            var quant = comp(fld(rec.fields, 5), 1).trim();
+            if (isQcGroup &amp;&amp; code === &apos;LOT&apos;) {
+                qcLot = quant;
+                rawStrings[code] = quant;   // keep for the CAL passthrough rows
+                rawMeta[code] = { unit: &apos;&apos;, ref: &apos;&apos;, flags: &apos;&apos;, status: &apos;&apos;,
+                                  completed: &apos;&apos;, recheck: &apos;0&apos; };
+                continue;
+            }
+
+            if (code.length === 0) { continue; }
+            var rowCompleted = dbDateString(fld(rec.fields, 14));
+
+            rawStrings[code] = quant;
+            rawMeta[code] = {
+                unit: fld(rec.fields, 6).trim(),
+                ref: fld(rec.fields, 7).trim(),
+                flags: fld(rec.fields, 8).trim(),
+                status: fld(rec.fields, 11).trim(),
+                completed: rowCompleted,
+                recheck: &apos;0&apos;
+            };
+
+            var num = parseFloat(quant.replace(/^\*/, &apos;&apos;));
+            if (!isNaN(num) &amp;&amp; quant.length &gt; 0) { rawValues[code] = num; }
+            else { delete rawValues[code]; }   // qualitative-only row: string, NO math
+
+            if (resultDate == null) { resultDate = rowCompleted; }
+        }
+        if (resultDate == null) {
+            resultDate = dbDateString(channelMap.get(&apos;headerTimestamp&apos;));
+        }
+
+        if (isQcGroup &amp;&amp; barcode.length === 0) {
+            var qcParts = [qcTest, qcLot, &apos;CAL&apos;];
+            var qcKeep = [];
+            for (var qp = 0; qp &lt; qcParts.length; qp++) {
+                if (qcParts[qp].length &gt; 0) { qcKeep.push(qcParts[qp]); }
+            }
+            barcode = validBarcode(qcKeep.join(&apos;^&apos;)) || (&apos;CAL-&apos; + qcTest);
+            logger.info(&apos;[DimensionEXL] QC group &apos; + (groupIdx + 1) + &apos; stored under &apos;
+                + &apos;the QC composite barcode &apos; + barcode + &apos; (test^lot^CAL)&apos;);
+        }
+        bcInfo = parseTubeBarcode(barcode);
+
+        // ---------- 3a2. tube-suffix remap (GENERIC SUFFIX round) ---------
+        // The analyzer reported the BARE family code (OBX-3 &apos;GLU&apos;) on a
+        // tube whose barcode carries a MAPPED suffix -&gt; rename it to the
+        // variant the tube names (2612190016-1H + GLU -&gt; GLU-1H). On a
+        // mapped-suffix tube the sibling variants then have nothing to
+        // adopt - the mislabel protection. Unmapped suffixes are stripped
+        // (no remap, normal codes).
+        var remapNote = remapBareByTubeSuffix(rawValues, rawStrings, rawMeta, bcInfo.suffix);
+        if (remapNote !== &apos;&apos;) {
+            logger.info(&apos;[DimensionEXL] group &apos; + (groupIdx + 1) + &apos; remap: &apos; + remapNote
+                + &apos; - the bare family code reported on a suffixed tube files under &apos;
+                + &apos;the variant the tube names (sibling variants never)&apos;);
+        }
+
+        // ------------ 3b. pre-derive computed-only codes (v4) --------------
+        // A component whose functions include &apos;computed&apos; but whose analyzer
+        // code was NOT reported is derived here from the other raw values
+        // of the SAME specimen (ErbaXL v11 M2 parity). Reported values
+        // always win. Formula inputs resolve through MACHINE_CONFIG
+        // component NAMES, falling back to the classic codes.
+        var derivedNotes = [];
+        for (var dvI = 0; dvI &lt; MACHINE_CONFIG.components.length; dvI++) {
+            var dvComp = MACHINE_CONFIG.components[dvI];
+            if (!dvComp || !dvComp.code || !dvComp.functions) { continue; }
+            var dvKey = String(dvComp.code).toUpperCase();
+            if (rawValues[dvKey] !== undefined || rawStrings[dvKey] !== undefined) { continue; }
+            for (var dvF = 0; dvF &lt; dvComp.functions.length; dvF++) {
+                var dvFn = dvComp.functions[dvF];
+                if (!dvFn || dvFn.name !== &apos;computed&apos;) { continue; }
+                var dvVal = computeDerived((dvFn.params || {}).formula,
+                                           { rawValues: rawValues, rawMeta: rawMeta });
+                if (dvVal !== undefined) {
+                    rawValues[dvKey] = dvVal;
+                    derivedNotes.push(dvKey + &apos;=&apos; + ((dvFn.params || {}).formula || &apos;&apos;)
+                        + &apos; -&gt; &apos; + dvVal);
+                }
+                break;
+            }
+        }
+        if (derivedNotes.length &gt; 0) {
+            logger.info(&apos;[DimensionEXL] group &apos; + (groupIdx + 1) + &apos; derived: &apos;
+                + derivedNotes.join(&apos;, &apos;));
+        }
+
+        // ----------------------------- 4. build the mapped result rows ----
+        var results = [];
+        var consumed = {};
+
+        // v4 TARGETS PATTERN: one payload row PER TARGET, each row
+        // carrying BOTH ids (test_id + component_id) so Laravel binds the
+        // result to the exact test + component with NO lookup. One reported
+        // code fans out to EVERY target of EVERY component with that code
+        // (the GLU family: one &apos;GLU&apos; result -&gt; F/R/1H/2H rows, each in its
+        // component&apos;s own unit after its own functions); Laravel routes
+        // rows by test_id + component_id, parks the ones not ordered.
+        var targetSkips = [];
+
+        // GENERIC SUFFIX round: fan-out state. A bare family code
+        // reported on a tube that names NO variant is consumed by EVERY
+        // variant component of that family (rule: no suffix = ALL of the
+        // family&apos;s test_id + component_id pairs). Generic - learned from
+        // the components, not family-hardcoded; suffixed tubes and
+        // variant-less families unaffected.
+        var bareTube = tubeNamesNoVariant(bcInfo);
+        var fanoutVariants = [];       // labels for the one-line audit log
+        var fanoutFamily = &apos;&apos;;
+
+        for (var cmpI = 0; cmpI &lt; MACHINE_CONFIG.components.length; cmpI++) {
+            var compObj = MACHINE_CONFIG.components[cmpI];
+            if (!compObj || !compObj.code) { continue; }
+            // a VARIANT component keys on its own variant spelling
+            // (GLU-F ...); a plain component on the bare code (ALTI, CRE2)
+            var rowCode = compObj.suffix ? compObj.suffix : compObj.code;
+            var rawKey = String(rowCode).toUpperCase();
+            var hasNum = rawValues[rawKey] !== undefined;
+            var hasStr = rawStrings[rawKey] !== undefined &amp;&amp; String(rawStrings[rawKey]).length &gt; 0;
+            // fan-out: a VARIANT component with nothing reported under its
+            // own code adopts the BARE family value when the tube names no
+            // variant (bare GLU on 2612190016 -&gt; GLU-F/R/1H/2H rows); on a
+            // mapped-suffix tube the remap above already moved the value to
+            // the named variant, so siblings have nothing to adopt.
+            if (!hasNum &amp;&amp; !hasStr &amp;&amp; compObj.suffix &amp;&amp; bareTube) {
+                var fam = bareCodeOf(String(compObj.suffix).toUpperCase());
+                var famNum = (fam !== &apos;&apos;) ? rawValues[fam] !== undefined : false;
+                var famStr = (fam !== &apos;&apos; &amp;&amp; !famNum)
+                    ? (rawStrings[fam] !== undefined &amp;&amp; String(rawStrings[fam]).length &gt; 0)
+                    : false;
+                if (fam !== &apos;&apos; &amp;&amp; (famNum || famStr)) {
+                    rawKey = fam;                       // consume the bare value
+                    hasNum = famNum;
+                    hasStr = famStr;
+                    if (fanoutFamily !== fam) { fanoutFamily = fam; fanoutVariants = []; }
+                    if (fanoutVariants.indexOf(rowCode) &lt; 0) { fanoutVariants.push(rowCode); }
+                }
+            }
+            if (!hasNum &amp;&amp; !hasStr) { continue; }        // nothing reported for it
+
+            var tgtList = (compObj.targets != null &amp;&amp; typeof compObj.targets.length === &apos;number&apos;)
+                ? compObj.targets : [];
+            if (tgtList.length === 0) {
+                // config TODO (the shipped BUN row): NO targets pasted yet.
+                // The code stays UNCONSUMED so the raw value still reaches
+                // Laravel as a passthrough row - zero data loss.
+                logger.warn(&apos;[DimensionEXL] MACHINE_CONFIG &quot;&apos; + compObj.name
+                    + &apos;&quot; (&apos; + rawKey + &apos;) has NO targets - paste test_id + &apos;
+                    + &apos;component_id; raw value goes out as passthrough&apos;);
+                continue;
+            }
+
+            var m = rawMeta[rawKey] || {};
+            var formatted = hasNum
+                ? applyFunctions(rawValues[rawKey], compObj.functions,
+                                 { rawValues: rawValues, rawMeta: rawMeta, reportedUnit: m.unit })
+                : rawStrings[rawKey];
+            if (formatted === undefined || formatted === null || String(formatted).length === 0) { continue; }
+
+            var pushedAny = false;
+            for (var ti = 0; ti &lt; tgtList.length; ti++) {
+                var tgt = tgtList[ti] || {};
+                var tid = (tgt.test_id == null || String(tgt.test_id).length === 0)
+                    ? null : String(tgt.test_id);
+                var cid = (tgt.component_id == null || String(tgt.component_id).length === 0)
+                    ? null : String(tgt.component_id);
+                if (tid == null &amp;&amp; CFG.OMIT_ROWS_WITHOUT_TEST_ID !== false) {
+                    targetSkips.push(rawKey + &apos; -&gt; component &apos;
+                        + (cid == null ? &apos;?&apos; : cid)
+                        + &apos; (test_id not pasted yet - config TODO)&apos;);
+                    continue;
+                }
+                consumed[rawKey] = true;
+                pushedAny = true;
+                results.push({
+                    code: rowCode,               // variant spelling (GLU-F) or bare (ALTI)
+                    name: compObj.name,
+                    value: String(formatted),
+                    unit: compObj.unit || m.unit || &apos;&apos;,   // v4: config unit wins (converted rows)
+                    flag: m.flags || &apos;&apos;,
+                    status: m.status || &apos;&apos;,
+                    numeric: hasNum,
+                    completed_at: m.completed || resultDate,
+                    ref_range: m.ref || compObj.ref_range || &apos;&apos;,
+                    recheck: m.recheck || &apos;0&apos;,
+                    test_id: tid,
+                    component_id: cid
+                });
+            }
+        }
+        if (targetSkips.length &gt; 0) {
+            logger.warn(&apos;[DimensionEXL] targets skipped (OMIT_ROWS_WITHOUT_TEST_ID=&apos;
+                + (CFG.OMIT_ROWS_WITHOUT_TEST_ID === false ? &apos;false&apos; : &apos;true&apos;)
+                + &apos;): &apos; + targetSkips.join(&apos;; &apos;));
+        }
+
+        // fan-out audit: one line per family that fanned out
+        if (fanoutVariants.length &gt; 0) {
+            logger.info(&apos;[DimensionEXL] no-suffix fan-out on tube &apos; + bcInfo.full + &apos;: the bare &apos;
+                + fanoutFamily + &apos; value filed under EVERY taught variant (&apos;
+                + fanoutVariants.join(&apos;, &apos;) + &apos;) - all family test_id + component_id pairs travel&apos;);
+        }
+
+        // passthrough: reported codes no component consumed - never lose data
+        var passKeys = {};
+        var pk;
+        for (pk in rawValues)  { if (rawValues.hasOwnProperty(pk)) { passKeys[pk] = 1; } }
+        for (pk in rawStrings) { if (rawStrings.hasOwnProperty(pk)) { passKeys[pk] = 1; } }
+
+        // honesty policy (ErbaXL v12 parity): NAME every reported code no
+        // component consumed, so an unmapped analyzer application is never
+        // silent - the rows still pass through with null ids and Laravel
+        // heals the linkage until the component row is added.
+        var passWarn = [];
+        for (pk in passKeys) {
+            if (passKeys.hasOwnProperty(pk) &amp;&amp; !consumed[pk]) { passWarn.push(pk); }
+        }
+        if (passWarn.length &gt; 0) {
+            logger.warn(&apos;[DimensionEXL] result code(s) &apos; + passWarn.join(&apos;, &apos;)
+                + &apos; not in MACHINE_CONFIG - stored as passthrough rows (add a &apos;
+                + &quot;component { code: &apos;&lt;code&gt;&apos; } to STEP 1 MACHINE_CONFIG)&quot;);
+        }
+        for (pk in passKeys) {
+            if (!passKeys.hasOwnProperty(pk)) { continue; }
+            if (consumed[pk]) { continue; }
+            var pm = rawMeta[pk] || {};
+            results.push({
+                code: pk,
+                name: pk,
+                value: (rawStrings[pk] !== undefined &amp;&amp; String(rawStrings[pk]).length &gt; 0)
+                       ? rawStrings[pk] : String(rawValues[pk]),
+                unit: pm.unit || &apos;&apos;,
+                flag: pm.flags || &apos;&apos;,
+                status: pm.status || &apos;&apos;,
+                numeric: rawValues[pk] !== undefined,
+                completed_at: pm.completed || resultDate,
+                ref_range: pm.ref || &apos;&apos;,
+                recheck: pm.recheck || &apos;0&apos;,
+                test_id: null,
+                component_id: null
+            });
+        }
+
+        if (results.length === 0) { return null; }
+
+        // ------------------------------------------ 5. build the payload ----
+        var payload = {
+            machine_id: MACHINE_CONFIG.machine_id,
+            api_key: MACHINE_CONFIG.api_key,
+            directional: MACHINE_CONFIG.directional,
+            sample_type: MACHINE_CONFIG.sample_type,
+            barcode: bcInfo.full,             // full tube barcode (base + suffix)
+            barcode_base: bcInfo.base,        // without suffix
+            barcode_suffix: bcInfo.suffix,    // &apos;F&apos;,&apos;R&apos;,&apos;1H&apos;,&apos;2H&apos; or &apos;&apos;
+            device_model: CFG.DEVICE_MODEL,
+            date: resultDate,
+            results: results
+        };
+        // DIMENSION additions (Laravel ignores unknown keys; ErbaXL payload
+        // parity is unchanged): specimen fields from the NTE trace rows
+        payload.specimen = {
+            sample_type: sampleTypeText,           // &apos;Serum&apos; / &apos;Plasma&apos; (NTE SAMPLE_TYPE)
+            priority: priorityText,                // &apos;Routine&apos; / &apos;STAT&apos;   (NTE PRIORITY)
+            analysis_time: analysisTime || &apos;&apos;,     // OBR-22 (YYYYMMDDHHMMSS -&gt; DB string)
+            instrument: &apos;Dimension&apos;,               // MSH-4 sending facility of the plugin
+            qc: isQcGroup,
+            qc_test: isQcGroup ? qcTest : &apos;&apos;,
+            qc_lot: isQcGroup ? qcLot : &apos;&apos;
+        };
+        if (patientId.length &gt; 0 || patientName.length &gt; 0) {
+            payload.patient = { id: patientId, name: patientName };
+        }
+        if (comments.length &gt; 0) { payload.comments = comments; }
+        // no-suffix tubes embed the taught variant barcodes too - the
+        // Writer link select then reaches the family worklist rows (the
+        // 2612190016-F/GLU-F row completes from the bare tube&apos;s result).
+        payload.barcode_candidates = barcodeCandidatesFor(bcInfo);
+
+        return payload;
+    }
+
+    var payloads = [];
+    for (var gp = 0; gp &lt; groups.length; gp++) {
+        var gpPayload = buildGroupPayload(groups[gp], gp);
+        if (gpPayload != null) { payloads.push(gpPayload); }
+    }
+
+    if (payloads.length === 0) {
+        channelMap.put(&apos;resultCount&apos;, 0);
+        logger.warn(&apos;[DimensionEXL] RESULT message produced no payload rows - nothing stored&apos;);
+    } else {
+        var totalRows = 0;
+        var codesJoined = [];
+        for (var pr = 0; pr &lt; payloads.length; pr++) {
+            totalRows += payloads[pr].results.length;
+            for (var prr = 0; prr &lt; payloads[pr].results.length; prr++) {
+                var prCode = String(payloads[pr].results[prr].code);
+                if (codesJoined.indexOf(prCode) &lt; 0) { codesJoined.push(prCode); }
+            }
+        }
+
+        channelMap.put(&apos;output&apos;, JSON.stringify(payloads[0]));
+        if (payloads.length &gt; 1) { channelMap.put(&apos;outputList&apos;, JSON.stringify(payloads)); }
+
+        channelMap.put(&apos;barcode&apos;, payloads[0].barcode);
+        channelMap.put(&apos;machine_id&apos;, MACHINE_CONFIG.machine_id);
+        channelMap.put(&apos;patientId&apos;, patientId);
+        channelMap.put(&apos;deviceModel&apos;, CFG.DEVICE_MODEL);
+        channelMap.put(&apos;date&apos;, payloads[0].date);
+        channelMap.put(&apos;resultCodes&apos;, codesJoined.join(&apos;,&apos;));
+        channelMap.put(&apos;resultCount&apos;, totalRows);
+        channelMap.put(&apos;barcodeCandidatesJson&apos;, JSON.stringify(payloads[0].barcode_candidates));
+
+        logger.info(&apos;[DimensionEXL] transformer completed: &apos; + payloads.length
+            + &apos; specimen group(s), &apos; + totalRows + &apos; result row(s) [&apos;
+            + codesJoined.join(&apos;,&apos;) + &apos;]&apos;
+            + (String(channelMap.get(&apos;isQc&apos;)) === &apos;true&apos; ? &apos; [QC/calibration specimen]&apos; : &apos;&apos;));
+    }
+}
+
+// ==========================================================================
+// NO custom response block (MaglumiX8/ErbaXL difference)
+// ==========================================================================
+// The bitdreamit-dimension plugin OWNS the wire: it ACKed the analyzer&apos;s
+// frame at the DLC layer (checksum) and answered the Result Acceptance
+// M-A BEFORE this transformer ran. There is no HL7-level reply to send -
+// the Dimension wire has no HL7 response concept at all. The source
+// connector&apos;s response setting is therefore left at the Mirth default
+// and nothing here touches the response map.
+// ==========================================================================
+
+// optional mirror (TCP Sender destination stays OFF unless the CFG block
+// in STEP 1 sets MIRROR_HOST + MIRROR_PORT)
+var mirrorOnV3 = String(channelMap.get(&apos;hasResults&apos;)) === &apos;true&apos;
+    &amp;&amp; CFG.MIRROR_HOST != null &amp;&amp; String(CFG.MIRROR_HOST).length &gt; 0
+    &amp;&amp; CFG.MIRROR_PORT &gt; 0;
+channelMap.put(&apos;mirror.send&apos;, mirrorOnV3 ? &apos;true&apos; : &apos;false&apos;);
+</script>
+        </com.mirth.connect.plugins.javascriptstep.JavaScriptStep>
+      </elements>
+      <inboundTemplate encoding="base64"></inboundTemplate>
+      <outboundTemplate encoding="base64"></outboundTemplate>
+      <inboundDataType>HL7V2</inboundDataType>
+      <outboundDataType>HL7V2</outboundDataType>
+      <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+        <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+          <handleRepetitions>true</handleRepetitions>
+          <handleSubcomponents>true</handleSubcomponents>
+          <useStrictParser>false</useStrictParser>
+          <useStrictValidation>false</useStrictValidation>
+          <stripNamespaces>false</stripNamespaces>
+          <segmentDelimiter>\r</segmentDelimiter>
+          <convertLineBreaks>true</convertLineBreaks>
+        </serializationProperties>
+        <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+          <useStrictParser>false</useStrictParser>
+          <useStrictValidation>false</useStrictValidation>
+          <segmentDelimiter>\r</segmentDelimiter>
+        </deserializationProperties>
+        <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+          <splitType>MSH_Segment</splitType>
+          <batchScript></batchScript>
+        </batchProperties>
+        <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+          <segmentDelimiter>\r</segmentDelimiter>
+          <successfulACKCode>AA</successfulACKCode>
+          <successfulACKMessage></successfulACKMessage>
+          <errorACKCode>AE</errorACKCode>
+          <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+          <rejectedACKCode>AR</rejectedACKCode>
+          <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+          <msh15ACKAccept>false</msh15ACKAccept>
+          <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+        </responseGenerationProperties>
+        <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+          <successfulACKCode>AA,CA</successfulACKCode>
+          <errorACKCode>AE,CE</errorACKCode>
+          <rejectedACKCode>AR,CR</rejectedACKCode>
+          <validateMessageControlId>true</validateMessageControlId>
+          <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+          <originalIdMapVariable></originalIdMapVariable>
+        </responseValidationProperties>
+      </inboundProperties>
+      <outboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+        <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+          <handleRepetitions>true</handleRepetitions>
+          <handleSubcomponents>true</handleSubcomponents>
+          <useStrictParser>false</useStrictParser>
+          <useStrictValidation>false</useStrictValidation>
+          <stripNamespaces>false</stripNamespaces>
+          <segmentDelimiter>\r</segmentDelimiter>
+          <convertLineBreaks>true</convertLineBreaks>
+        </serializationProperties>
+        <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+          <useStrictParser>false</useStrictParser>
+          <useStrictValidation>false</useStrictValidation>
+          <segmentDelimiter>\r</segmentDelimiter>
+        </deserializationProperties>
+        <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+          <splitType>MSH_Segment</splitType>
+          <batchScript></batchScript>
+        </batchProperties>
+        <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+          <segmentDelimiter>\r</segmentDelimiter>
+          <successfulACKCode>AA</successfulACKCode>
+          <successfulACKMessage></successfulACKMessage>
+          <errorACKCode>AE</errorACKCode>
+          <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+          <rejectedACKCode>AR</rejectedACKCode>
+          <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+          <msh15ACKAccept>false</msh15ACKAccept>
+          <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+        </responseGenerationProperties>
+        <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+          <successfulACKCode>AA,CA</successfulACKCode>
+          <errorACKCode>AE,CE</errorACKCode>
+          <rejectedACKCode>AR,CR</rejectedACKCode>
+          <validateMessageControlId>true</validateMessageControlId>
+          <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+          <originalIdMapVariable></originalIdMapVariable>
+        </responseValidationProperties>
+      </outboundProperties>
+    </transformer>
+    <filter version="4.5.2">
+      <elements/>
+    </filter>
+    <transportName>TCP Listener</transportName>
+    <mode>SOURCE</mode>
+    <enabled>true</enabled>
+    <waitForPrevious>true</waitForPrevious>
+  </sourceConnector>
+  <destinationConnectors>
+    <connector version="4.5.2">
+      <metaDataId>1</metaDataId>
+      <name>TCP Sender (optional mirror)</name>
+      <properties class="com.mirth.connect.connectors.tcp.TcpDispatcherProperties" version="4.5.2">
+        <pluginProperties/>
+        <destinationConnectorProperties version="4.5.2">
+          <queueEnabled>false</queueEnabled>
+          <sendFirst>false</sendFirst>
+          <retryIntervalMillis>10000</retryIntervalMillis>
+          <regenerateTemplate>false</regenerateTemplate>
+          <retryCount>0</retryCount>
+          <rotate>false</rotate>
+          <includeFilterTransformer>false</includeFilterTransformer>
+          <threadCount>1</threadCount>
+          <threadAssignmentVariable></threadAssignmentVariable>
+          <validateResponse>true</validateResponse>
+          <resourceIds class="linked-hash-map">
+            <entry>
+              <string>Default Resource</string>
+              <string>[Default Resource]</string>
+            </entry>
+          </resourceIds>
+          <queueBufferSize>1000</queueBufferSize>
+          <reattachAttachments>true</reattachAttachments>
+        </destinationConnectorProperties>
+        <transmissionModeProperties class="com.mirth.connect.plugins.mllpmode.MLLPModeProperties">
+          <pluginPointName>MLLP</pluginPointName>
+          <startOfMessageBytes>0B</startOfMessageBytes>
+          <endOfMessageBytes>1C0D</endOfMessageBytes>
+          <useMLLPv2>false</useMLLPv2>
+          <ackBytes>06</ackBytes>
+          <nackBytes>15</nackBytes>
+          <maxRetries>2</maxRetries>
+        </transmissionModeProperties>
+        <serverMode>false</serverMode>
+        <remoteAddress>127.0.0.1</remoteAddress>
+        <remotePort>6663</remotePort>
+        <overrideLocalBinding>false</overrideLocalBinding>
+        <localAddress>0.0.0.0</localAddress>
+        <localPort>0</localPort>
+        <sendTimeout>5000</sendTimeout>
+        <bufferSize>65536</bufferSize>
+        <maxConnections>10</maxConnections>
+        <keepConnectionOpen>false</keepConnectionOpen>
+        <checkRemoteHost>false</checkRemoteHost>
+        <responseTimeout>5000</responseTimeout>
+        <ignoreResponse>false</ignoreResponse>
+        <queueOnResponseTimeout>true</queueOnResponseTimeout>
+        <dataTypeBinary>false</dataTypeBinary>
+        <charsetEncoding>DEFAULT_ENCODING</charsetEncoding>
+        <template>${message.encodedData}</template>
+      </properties>
+      <transformer version="4.5.2">
+        <elements>
+          <com.mirth.connect.plugins.javascriptstep.JavaScriptStep version="4.5.2">
+            <name>Prepare mirror message</name>
+            <sequenceNumber>0</sequenceNumber>
+            <enabled>true</enabled>
+            <script>// ==========================================================================
+// DimensionEXL-hl7 - DESTINATION 1: TCP Sender (optional mirror)
+// ==========================================================================
+// This destination is an OPTIONAL result mirror and is OFF by default:
+// its filter rule (&apos;Only when mirror configured&apos;) passes only when STEP 3
+// set channelMap &apos;mirror.send&apos; = true, which happens only for RESULT
+// messages when the CFG block in STEP 1 has MIRROR_HOST non-empty AND
+// MIRROR_PORT &gt; 0.
+//
+// When enabled it forwards the re-serialized ER7 of every ORU^R01 result
+// message (template ${message.encodedData}, HL7 v2.x outbound encoder
+// framing) to the configured host:port - e.g. a watching LIS or an
+// integration test sink. It NEVER touches lis_cache and NEVER produces
+// the analyzer&apos;s reply: the Dimension wire has no HL7 reply concept (the
+// plugin owns it - Result Acceptance M-A already went out at the DLC
+// layer).
+//
+// Change BOTH the CFG.MIRROR_HOST / MIRROR_PORT switch in STEP 1 AND the
+// remoteAddress / remotePort on this connector when you enable mirroring.
+//
+// Nothing to compute at transform time - the template carries the payload:
+return; // transformer step - the ${message.encodedData} template is what is sent
+</script>
+          </com.mirth.connect.plugins.javascriptstep.JavaScriptStep>
+        </elements>
+        <inboundTemplate encoding="base64"></inboundTemplate>
+        <outboundTemplate encoding="base64"></outboundTemplate>
+        <inboundDataType>HL7V2</inboundDataType>
+        <outboundDataType>HL7V2</outboundDataType>
+        <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </inboundProperties>
+        <outboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </outboundProperties>
+      </transformer>
+      <responseTransformer version="4.5.2">
+        <elements/>
+        <inboundDataType>HL7V2</inboundDataType>
+        <outboundDataType>HL7V2</outboundDataType>
+        <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </inboundProperties>
+        <outboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </outboundProperties>
+      </responseTransformer>
+      <filter version="4.5.2">
+        <elements>
+          <com.mirth.connect.plugins.javascriptrule.JavaScriptRule version="4.5.2">
+            <name>Only when mirror configured (default OFF)</name>
+            <sequenceNumber>0</sequenceNumber>
+            <enabled>true</enabled>
+            <script>// Only when mirror configured (default OFF): runs the TCP Sender mirror
+// only when STEP 3 set &apos;mirror.send&apos; - true only for result messages with
+// CFG.MIRROR_HOST / MIRROR_PORT set in STEP 1.
+String(channelMap.get(&apos;mirror.send&apos;)) === &apos;true&apos;
+</script>
+          </com.mirth.connect.plugins.javascriptrule.JavaScriptRule>
+        </elements>
+      </filter>
+      <transportName>TCP Sender</transportName>
+      <mode>DESTINATION</mode>
+      <enabled>true</enabled>
+      <waitForPrevious>true</waitForPrevious>
+    </connector>
+    <connector version="4.5.2">
+      <metaDataId>2</metaDataId>
+      <name>lis_cache DB Writer</name>
+      <properties class="com.mirth.connect.connectors.js.JavaScriptDispatcherProperties" version="4.5.2">
+        <pluginProperties/>
+        <destinationConnectorProperties version="4.5.2">
+          <queueEnabled>true</queueEnabled>
+          <sendFirst>false</sendFirst>
+          <retryIntervalMillis>10000</retryIntervalMillis>
+          <regenerateTemplate>false</regenerateTemplate>
+          <retryCount>0</retryCount>
+          <rotate>false</rotate>
+          <includeFilterTransformer>false</includeFilterTransformer>
+          <threadCount>1</threadCount>
+          <threadAssignmentVariable></threadAssignmentVariable>
+          <validateResponse>false</validateResponse>
+          <resourceIds class="linked-hash-map">
+            <entry>
+              <string>Default Resource</string>
+              <string>[Default Resource]</string>
+            </entry>
+          </resourceIds>
+          <queueBufferSize>1000</queueBufferSize>
+          <reattachAttachments>true</reattachAttachments>
+        </destinationConnectorProperties>
+        <script>// ==========================================================================
+// DimensionEXL-hl7 - DESTINATION: lis_cache DB Writer (MariaDB default / PG)
+// (v5.0 - GENERIC SUFFIX round: no logic change - the payload-embedded
+//  barcode_candidates may now include the taught variant barcodes of a
+//  no-suffix tube and the payload rows may be v5 fan-out rows, so the
+//  per-test lock below naturally completes the family worklist rows the
+//  bare tube&apos;s result files under; v4 writer mechanics kept whole)
+// ==========================================================================
+// JavaScript Writer destination. Executes the local-cache writes for a
+// RESULT message (mode RESULTS / QC_RESULTS; QUERY messages are answered by
+// the source connector&apos;s custom response and write nothing here):
+//
+//   0. payloads: channelMap &apos;outputList&apos; (multi-specimen messages) or
+//      &apos;output&apos; (single payload). Every payload carries its own barcode
+//      + candidates (STEP 3 embeds them).
+//   1. link  : SELECT the pending/processing lis_worklists rows for
+//              (device_model, barcode candidates) - ONLY the rows whose
+//              test_code equals a RESULTED code are completed (per-test
+//              lock, ErbaXL audit H1 parity).
+//   2. queue : INSERT lis_cache.lis_results with result_data = the payload
+//              (per-row test_id + component_id - v4 targets pattern;
+//              no top-level mapping; rows carry flag /
+//              status / numeric / completed_at / ref_range / recheck),
+//              synced_at = NULL, status &apos;completed&apos;, retry budget 5 -&gt;
+//              lis_sync_push picks it up within 15 s.
+//              v1 IDEMPOTENCY (runs deeper than the ErbaXL H3 because the
+//              analyzer RE-SENDS on a comm retry): run_id =
+//              &apos;DimensionEXL-&lt;MSH-10&gt;[-gN]&apos; - MSH-10 is the analyzer&apos;s own
+//              message control id, so the same wire message replayed into
+//              Mirth lands on the SAME run_id and the INSERT is skipped.
+//   3. lock  : UPDATE lis_cache.lis_worklists SET status = &apos;completed&apos;,
+//              latest_result_id = ... + result_count + completed_at for
+//              the MATCHED ids only. Rows of the sample whose tests were
+//              not resulted stay pending (logged).
+//
+// QC / unknown-barcode results are STILL stored (worklist_id NULL; Laravel
+// heals the linkage via parkUnmatched / ingestResult - nothing is lost).
+//
+// v1 durability: INSERT + lock run in ONE transaction (setAutoCommit false /
+// commit / rollback). The destination queue is ENABLED (retryCount 0 = retry
+// while queued) so a transient DB blip retries instead of erroring. MyISAM
+// note: no transactions there - see the ErbaXL bundle&apos;s OPTIONAL
+// upgrade-lis-cache-v11-optional.sql (same tables).
+//
+// SQL dialect: MARIADB (default) uses plain ? placeholders; POSTGRESQL uses
+// CAST(? AS uuid) for id columns and CAST(? AS jsonb) for the payload.
+// ==========================================================================
+
+var mode = String(channelMap.get(&apos;mode&apos;) == null ? &apos;&apos; : channelMap.get(&apos;mode&apos;));
+var payloadJson = channelMap.get(&apos;output&apos;);
+var payloadListJson = channelMap.get(&apos;outputList&apos;);
+
+var payloads = [];
+if (payloadListJson != null &amp;&amp; String(payloadListJson).length &gt; 0) {
+    try {
+        var _pl = JSON.parse(String(payloadListJson));
+        if (_pl &amp;&amp; typeof _pl.length === &apos;number&apos; &amp;&amp; _pl.length &gt; 0) { payloads = _pl; }
+    } catch (plErr) { /* fall through to the single payload */ }
+}
+if (payloads.length === 0 &amp;&amp; payloadJson != null &amp;&amp; String(payloadJson).length &gt; 0) {
+    try {
+        var _p1 = JSON.parse(String(payloadJson));
+        if (_p1) { payloads = [_p1]; }
+    } catch (pjErr) { payloads = []; }
+}
+
+if (payloads.length === 0) {
+    return &apos;lis_cache Writer: nothing to store (mode=&apos; + mode + &apos;)&apos;;
+}
+
+var deviceModel = String(channelMap.get(&apos;deviceModel&apos;) == null ? &apos;&apos; : channelMap.get(&apos;deviceModel&apos;));
+var machineId = String(channelMap.get(&apos;machine_id&apos;) == null ? &apos;&apos; : channelMap.get(&apos;machine_id&apos;));
+var rawMessage = String(channelMap.get(&apos;rawMessage&apos;) == null ? &apos;&apos; : channelMap.get(&apos;rawMessage&apos;));
+var mshCtrlId = String(channelMap.get(&apos;mshCtrlId&apos;) == null ? &apos;&apos; : channelMap.get(&apos;mshCtrlId&apos;));
+var isPg = String(channelMap.get(&apos;cfgDbFlavor&apos;)) === &apos;POSTGRESQL&apos;;
+
+// deterministic run_id root - MSH-10 first (wire-level idempotency), the
+// Mirth message id as fallback (old replays without a control id)
+var runIdRoot = (mshCtrlId.length &gt; 0) ? mshCtrlId : &apos;0&apos;;
+if (runIdRoot === &apos;0&apos;) {
+    try { runIdRoot = String(connectorMessage.getMessageId()); }
+    catch (cmErr) { runIdRoot = String(Date.now()); }
+}
+
+function bareOf(c) {
+    var v = String(c == null ? &apos;&apos; : c).toUpperCase();
+    var dash = v.indexOf(&apos;-&apos;);
+    return (dash &gt; 0) ? v.substring(0, dash) : v;
+}
+
+var dbConn = null;
+var committed = false;
+try {
+    var _drv = java.lang.Class.forName(String(channelMap.get(&apos;cfgDbDriver&apos;))).getDeclaredConstructor().newInstance();
+    var _props = new java.util.Properties();
+    _props.setProperty(&apos;user&apos;, String(channelMap.get(&apos;cfgDbUser&apos;)));
+    _props.setProperty(&apos;password&apos;, String(channelMap.get(&apos;cfgDbPass&apos;)));
+    dbConn = _drv.connect(String(channelMap.get(&apos;cfgDbUrl&apos;)), _props);
+    if (dbConn == null) {
+        throw &apos;JDBC driver &apos; + channelMap.get(&apos;cfgDbDriver&apos;) + &apos; rejected URL &apos; + channelMap.get(&apos;cfgDbUrl&apos;);
+    }
+
+    try { dbConn.setAutoCommit(false); } catch (acErr) { /* keep autocommit */ }
+
+    var totalStored = 0, totalLocked = 0, totalSkipped = 0;
+    var storeSummary = [];
+
+    for (var pi = 0; pi &lt; payloads.length; pi++) {
+        var payload = payloads[pi];
+        var pBarcode = String(payload.barcode == null ? &apos;&apos; : payload.barcode);
+
+        var candidates = [pBarcode];
+        if (payload.barcode_candidates &amp;&amp; typeof payload.barcode_candidates.length === &apos;number&apos;
+                &amp;&amp; payload.barcode_candidates.length &gt; 0) {
+            candidates = [];
+            for (var c1 = 0; c1 &lt; payload.barcode_candidates.length; c1++) {
+                var cv = String(payload.barcode_candidates[c1] == null ? &apos;&apos; : payload.barcode_candidates[c1]);
+                if (cv.length &gt; 0 &amp;&amp; candidates.indexOf(cv) &lt; 0) { candidates.push(cv); }
+            }
+        }
+
+        var ph = [];
+        for (var phI = 0; phI &lt; candidates.length; phI++) { ph.push(&apos;?&apos;); }
+
+        // 1. link (per-test lock): fetch ALL pending/processing rows under
+        //    the candidates, keep the ones whose test_code matches a
+        //    RESULTED code (direct match; MAGLUMI has no bare/variant
+        //    families, but bareOf keeps the ErbaXL behavior for custom
+        //    hyphenated codes like TG-Ab)
+        var want = {};
+        for (var wr = 0; wr &lt; payload.results.length; wr++) {
+            var rcode = String(payload.results[wr].code == null ? &apos;&apos; : payload.results[wr].code).toUpperCase();
+            want[rcode] = 1;
+            want[bareOf(rcode)] = 1;
+        }
+        var ps1 = dbConn.prepareStatement(&apos;SELECT id, test_code FROM lis_cache.lis_worklists&apos;
+            + &apos; WHERE device_model = ? AND barcode IN (&apos; + ph.join(&apos;,&apos;) + &apos;)&apos;
+            + &quot; AND status IN (&apos;pending&apos;,&apos;processing&apos;) ORDER BY created_at&quot;);
+        ps1.setString(1, deviceModel);
+        for (var li = 0; li &lt; candidates.length; li++) { ps1.setString(li + 2, candidates[li]); }
+        var rs1 = ps1.executeQuery();
+        var matchedIds = [];
+        var pendingCount = 0;
+        while (rs1.next()) {
+            pendingCount++;
+            var wid = String(rs1.getObject(&apos;id&apos;));
+            var wtc = String(rs1.getString(&apos;test_code&apos;) == null ? &apos;&apos; : rs1.getString(&apos;test_code&apos;)).toUpperCase();
+            if (want[wtc] === 1) { matchedIds.push(wid); }
+        }
+        rs1.close();
+        ps1.close();
+        var worklistId = matchedIds.length &gt; 0 ? matchedIds[0] : null;
+
+        // 2. queue the result for lis_sync_push - ALWAYS, even when no
+        //    worklist matched (QC / random recheck / unlinked tube).
+        //    Idempotent by run_id: a replayed message skips the INSERT.
+        var runId = &apos;DimensionEXL-&apos; + runIdRoot + (payloads.length &gt; 1 ? &apos;-g&apos; + (pi + 1) : &apos;&apos;);
+        var resultId = null;
+        var psChk = dbConn.prepareStatement(&apos;SELECT id FROM lis_cache.lis_results WHERE run_id = ? LIMIT 1&apos;);
+        psChk.setString(1, runId);
+        var rsChk = psChk.executeQuery();
+        if (rsChk.next()) { resultId = String(rsChk.getObject(&apos;id&apos;)); }
+        rsChk.close();
+        psChk.close();
+
+        var inserted = true;
+        if (resultId != null) {
+            inserted = false;
+            totalSkipped++;
+            logger.info(&apos;[DimensionEXL] replay: lis_results row for run_id &apos; + runId
+                + &apos; already exists (id &apos; + resultId + &apos;) - INSERT skipped (idempotent)&apos;);
+        } else {
+            resultId = UUIDGenerator.getUUID();
+            var codes = [];
+            for (var cr = 0; cr &lt; payload.results.length; cr++) {
+                if (codes.indexOf(String(payload.results[cr].code)) &lt; 0) { codes.push(String(payload.results[cr].code)); }
+            }
+            var codesJoined = codes.join(&apos;,&apos;);
+            var insertSql;
+            if (isPg) {
+                insertSql = &apos;INSERT INTO lis_cache.lis_results&apos;
+                    + &apos; (id, worklist_id, machine_id, device_model, barcode, test_code, run_id,&apos;
+                    + &apos;  result_data, raw_message, status, retry_count, max_retries)&apos;
+                    + &quot; VALUES (CAST(? AS uuid), CAST(? AS uuid), ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, &apos;completed&apos;, ?, ?)&quot;;
+            } else {
+                insertSql = &apos;INSERT INTO lis_cache.lis_results&apos;
+                    + &apos; (id, worklist_id, machine_id, device_model, barcode, test_code, run_id,&apos;
+                    + &apos;  result_data, raw_message, status, retry_count, max_retries)&apos;
+                    + &quot; VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, &apos;completed&apos;, ?, ?)&quot;;
+            }
+            var ps2 = dbConn.prepareStatement(insertSql);
+            ps2.setString(1, resultId);
+            ps2.setString(2, worklistId);
+            ps2.setString(3, machineId);
+            ps2.setString(4, deviceModel);
+            ps2.setString(5, pBarcode);
+            ps2.setString(6, (codesJoined.length &gt; 0 ? codesJoined.substring(0, 50) : null));
+            ps2.setString(7, runId);
+            ps2.setString(8, JSON.stringify(payload));
+            ps2.setString(9, rawMessage);
+            ps2.setInt(10, 0);
+            ps2.setInt(11, 5);
+            ps2.executeUpdate();
+            ps2.close();
+            totalStored++;
+        }
+
+        // 3. local lock (per-test): complete ONLY the matched rows
+        var updated = 0;
+        if (matchedIds.length &gt; 0) {
+            var phIds = [];
+            for (var mi = 0; mi &lt; matchedIds.length; mi++) { phIds.push(isPg ? &apos;CAST(? AS uuid)&apos; : &apos;?&apos;); }
+            var ps3 = dbConn.prepareStatement(&apos;UPDATE lis_cache.lis_worklists&apos;
+                + &quot; SET status = &apos;completed&apos;, latest_result_id = &quot;
+                + (isPg ? &apos;CAST(? AS uuid)&apos; : &apos;?&apos;)
+                + &apos;, result_count = result_count + 1, completed_at = NOW(), updated_at = NOW()&apos;
+                + &apos; WHERE id IN (&apos; + phIds.join(&apos;,&apos;) + &apos;)&apos;);
+            ps3.setString(1, resultId);
+            for (var mi2 = 0; mi2 &lt; matchedIds.length; mi2++) { ps3.setString(mi2 + 2, matchedIds[mi2]); }
+            updated = ps3.executeUpdate();
+            ps3.close();
+            if (pendingCount &gt; matchedIds.length) {
+                logger.warn(&apos;[DimensionEXL] sample &apos; + pBarcode + &apos;: &apos;
+                    + (pendingCount - matchedIds.length) + &apos; pending worklist row(s) NOT completed&apos;
+                    + &apos; - their tests were not in this result (per-test lock);&apos;
+                    + &apos; they stay pending and servable&apos;);
+            }
+        } else {
+            logger.info(&apos;[DimensionEXL] no matching pending worklist row for &apos; + pBarcode
+                + &apos; (candidates: &apos; + candidates.join(&apos;,&apos;) + &apos;) - stored as QC / &apos;
+                + &apos;unlinked result (worklist_id NULL); Laravel heals the linkage&apos;);
+        }
+        totalLocked += updated;
+        storeSummary.push(pBarcode + (inserted ? &apos;&apos; : &apos; (replay)&apos;));
+    }
+
+    dbConn.commit();
+    committed = true;
+
+    logger.info(&apos;[DimensionEXL] lis_cache(&apos; + (isPg ? &apos;POSTGRESQL&apos; : &apos;MARIADB&apos;) + &apos;): stored &apos;
+        + totalStored + &apos; result payload(s)&apos; + (totalSkipped &gt; 0 ? &apos;, &apos; + totalSkipped + &apos; replay-skip(s)&apos; : &apos;&apos;)
+        + &apos; for &apos; + storeSummary.join(&apos;, &apos;) + &apos; (worklist rows completed: &apos; + totalLocked + &apos;)&apos;);
+
+    return &apos;lis_cache Writer: stored &apos; + totalStored + &apos; result payload(s) [&apos;
+        + storeSummary.join(&apos;, &apos;) + &apos;], worklist rows completed: &apos; + totalLocked
+        + (totalSkipped &gt; 0 ? &apos;, &apos; + totalSkipped + &apos; replay-skip(s) (idempotent run_id)&apos; : &apos;&apos;);
+
+} catch (dbErr) {
+    if (dbConn != null &amp;&amp; !committed) {
+        try { dbConn.rollback(); } catch (rbErr) { }
+    }
+    logger.error(&apos;[DimensionEXL] lis_cache write failed for &apos; + (payloads.length &gt; 0 ? String(payloads[0].barcode) : &apos;?&apos;)
+        + &apos;: &apos; + (dbErr.message ? dbErr.message : dbErr));
+    throw dbErr;
+} finally {
+    if (dbConn != null) {
+        try { dbConn.setAutoCommit(true); } catch (acErr2) { }
+        try { dbConn.close(); } catch (closeErr2) { }
+    }
+}</script>
+      </properties>
+      <transformer version="4.5.2">
+        <elements/>
+        <inboundTemplate encoding="base64"></inboundTemplate>
+        <inboundDataType>HL7V2</inboundDataType>
+        <outboundDataType>HL7V2</outboundDataType>
+        <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </inboundProperties>
+        <outboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </outboundProperties>
+      </transformer>
+      <responseTransformer version="4.5.2">
+        <elements/>
+        <inboundDataType>HL7V2</inboundDataType>
+        <outboundDataType>HL7V2</outboundDataType>
+        <inboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </inboundProperties>
+        <outboundProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DataTypeProperties" version="4.5.2">
+          <serializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2SerializationProperties" version="4.5.2">
+            <handleRepetitions>true</handleRepetitions>
+            <handleSubcomponents>true</handleSubcomponents>
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <stripNamespaces>false</stripNamespaces>
+            <segmentDelimiter>\r</segmentDelimiter>
+            <convertLineBreaks>true</convertLineBreaks>
+          </serializationProperties>
+          <deserializationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2DeserializationProperties" version="4.5.2">
+            <useStrictParser>false</useStrictParser>
+            <useStrictValidation>false</useStrictValidation>
+            <segmentDelimiter>\r</segmentDelimiter>
+          </deserializationProperties>
+          <batchProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2BatchProperties" version="4.5.2">
+            <splitType>MSH_Segment</splitType>
+            <batchScript></batchScript>
+          </batchProperties>
+          <responseGenerationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseGenerationProperties" version="4.5.2">
+            <segmentDelimiter>\r</segmentDelimiter>
+            <successfulACKCode>AA</successfulACKCode>
+            <successfulACKMessage></successfulACKMessage>
+            <errorACKCode>AE</errorACKCode>
+            <errorACKMessage>An Error Occurred Processing Message.</errorACKMessage>
+            <rejectedACKCode>AR</rejectedACKCode>
+            <rejectedACKMessage>Message Rejected.</rejectedACKMessage>
+            <msh15ACKAccept>false</msh15ACKAccept>
+            <dateFormat>yyyyMMddHHmmss.SSS</dateFormat>
+          </responseGenerationProperties>
+          <responseValidationProperties class="com.mirth.connect.plugins.datatypes.hl7v2.HL7v2ResponseValidationProperties" version="4.5.2">
+            <successfulACKCode>AA,CA</successfulACKCode>
+            <errorACKCode>AE,CE</errorACKCode>
+            <rejectedACKCode>AR,CR</rejectedACKCode>
+            <validateMessageControlId>true</validateMessageControlId>
+            <originalMessageControlId>Destination_Encoded</originalMessageControlId>
+            <originalIdMapVariable></originalIdMapVariable>
+          </responseValidationProperties>
+        </outboundProperties>
+      </responseTransformer>
+      <filter version="4.5.2">
+        <elements>
+          <com.mirth.connect.plugins.javascriptrule.JavaScriptRule version="4.5.2">
+            <name>Only for result messages</name>
+            <sequenceNumber>0</sequenceNumber>
+            <enabled>true</enabled>
+            <script>// Only for result messages: the lis_cache DB Writer runs for RESULTS /
+// QC_RESULTS. QUERY messages are answered by the registry push (STEP 2),
+// DOWNLOAD_ACK / PLUGIN_SELF_ACK / NOISE write nothing.
+var _m = String(channelMap.get(&apos;mode&apos;) == null ? &apos;&apos; : channelMap.get(&apos;mode&apos;));
+return _m === &apos;RESULTS&apos; || _m === &apos;QC_RESULTS&apos;;
+</script>
+          </com.mirth.connect.plugins.javascriptrule.JavaScriptRule>
+        </elements>
+      </filter>
+      <transportName>JavaScript Writer</transportName>
+      <mode>DESTINATION</mode>
+      <enabled>true</enabled>
+      <waitForPrevious>true</waitForPrevious>
+    </connector>
+  </destinationConnectors>
+  <preprocessingScript>// Modify the message variable below to pre process data
+return message;</preprocessingScript>
+  <postprocessingScript>// This script executes once after a message has been processed
+// Responses returned from here will be stored as &quot;Postprocessor&quot; in the response map
+return;</postprocessingScript>
+  <deployScript>// ==========================================================================
+// DimensionEXL-hl7 - DEPLOY (v2.0, rev 1 - MAGLUMI PATTERN rebuild)
+// ==========================================================================
+// Mirth runs this script in its OWN scope at deploy time: the source
+// transformer&apos;s per-message variables (the config objects in STEP 1) DO
+// NOT exist here. Every value below is inlined by the builder from the
+// shipped STEP 1 config - after editing STEP 1 this text is NOT refreshed
+// by a re-import; regenerate the channel XML
+// (scripts/build_channel_xml_v2.py).
+logger.info(&apos;[DimensionEXL] deployed DimensionEXL-wl-tcp-menual-v2 (rev 1)&apos;
+    + &apos; - MAGLUMI PATTERN rebuild: body = MaglumiX8-wl-tcp-menual-v5 skeleton,&apos;
+    + &apos; wire dialect = Siemens PN D00396 via the bitdreamit-dimension v2.2.0&apos;
+    + &apos; transmission mode (TCP Listener 6661; direct TCP or RS232 through a USR&apos;
+    + &apos; serial-to-TCP converter); the PLUGIN owns the wire: DLC ACK/NAK + auto&apos;
+    + &apos; Result Acceptance M-A + auto Poll Response, and converts R-&gt;ORU^R01,&apos;
+    + &apos; C-&gt;ORU^R01 (CALIBRATION), I-&gt;QRY^A19, M-&gt;ACK^D01&apos;
+    + &apos; (messageOutputFormat=HL7_V2, source inbound HL7V2);&apos;
+    + &apos; NO HL7 custom response (responseVariable None) - the plugin ACKed at&apos;
+    + &apos; the DLC layer;&apos;
+    + &apos; QRY^A19 pushes served worklist rows into DimensionOrderRegistry (key&apos;
+    + &apos; default) - the plugin answers the instrument\&apos;s next poll with the D&apos;
+    + &apos; frame; ACK^D01 MSA|AA confirms the registry order and flips the rows to&apos;
+    + &apos; processing, MSA|AE requeues (M-R reason logged loudly);&apos;
+    + &apos; GENERIC SUFFIX round: families learned from the config, no-suffix tube&apos;
+    + &apos; = whole family (order base+variants, result fan-out), mapped suffix&apos;
+    + &apos; isolates, download gate skips unknown/computed-only codes;&apos;
+    + &apos; TARGETS pattern kept: one payload row per target {test_id, component_id};&apos;
+    + &apos; shipped config: machine_id 01a23811-0000-7000-8000-d1a00000e001,&apos;
+    + &apos; 8 component(s), serve_orders true, manual_barcode_expand true&apos;
+    + &apos; (parity switch, no-op in the Dimension flow);&apos;
+    + &apos; mirror destination: OFF unless MIRROR_HOST / MIRROR_PORT are set in&apos;
+    + &apos; STEP 1 (shipped default: OFF, placeholder 127.0.0.1:6663);&apos;
+    + &apos; lis_cache DB flavor: transformer STEP 1 block (DB_FLAVOR);&apos;
+    + &apos; all values above are build-time literals - the deploy script&apos;
+    + &apos; cannot read transformer scope.&apos;);
+return;
+</deployScript>
+  <undeployScript>// This script executes once when the channel is undeployed.
+// You only have access to the globalMap and globalChannelMap here to
+// persist data. The DimensionOrderRegistry lives in the JVM and SURVIVES
+// an undeploy (it is keyed in the global map scope of the plugin) - if you
+// want a clean bench after undeploying, clear the queue explicitly from a
+// scratch channel or restart Mirth.
+return;</undeployScript>
+  <properties version="4.5.2">
+    <clearGlobalChannelMap>true</clearGlobalChannelMap>
+    <messageStorageMode>DEVELOPMENT</messageStorageMode>
+    <encryptData>false</encryptData>
+    <encryptAttachments>false</encryptAttachments>
+    <encryptCustomMetaData>false</encryptCustomMetaData>
+    <removeContentOnCompletion>false</removeContentOnCompletion>
+    <removeOnlyFilteredOnCompletion>false</removeOnlyFilteredOnCompletion>
+    <removeAttachmentsOnCompletion>false</removeAttachmentsOnCompletion>
+    <initialState>STARTED</initialState>
+    <storeAttachments>true</storeAttachments>
+    <metaDataColumns>
+      <metaDataColumn>
+        <name>SOURCE</name>
+        <type>STRING</type>
+        <mappingName>mirth_source</mappingName>
+      </metaDataColumn>
+      <metaDataColumn>
+        <name>TYPE</name>
+        <type>STRING</type>
+        <mappingName>mirth_type</mappingName>
+      </metaDataColumn>
+    </metaDataColumns>
+    <attachmentProperties version="4.5.2">
+      <type>None</type>
+      <properties/>
+    </attachmentProperties>
+    <resourceIds class="linked-hash-map">
+      <entry>
+        <string>Default Resource</string>
+        <string>[Default Resource]</string>
+      </entry>
+    </resourceIds>
+  </properties>
+  <exportData>
+    <metadata>
+      <enabled>true</enabled>
+      <lastModified>
+        <time>1796480916575</time>
+        <timezone>Asia/Dhaka</timezone>
+      </lastModified>
+      <pruningSettings>
+        <archiveEnabled>true</archiveEnabled>
+        <pruneErroredMessages>false</pruneErroredMessages>
+      </pruningSettings>
+      <userId>1</userId>
+    </metadata>
+  </exportData>
+</channel>
